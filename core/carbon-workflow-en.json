@@ -1,0 +1,1290 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -3008,
+        1648
+      ],
+      "id": "aad03d80-bbce-437f-95a3-02ce09700005",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e6500400-1a6a-4506-a52b-6d1b4c57ee87",
+              "name": "skuLower",
+              "value": "={{    ($json.fieldData?.sku ?? $json.sku ?? \"\")     .toString()     .trim()     .toLowerCase()     .replace(/-/g, \"\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -224,
+        560
+      ],
+      "id": "146d2c41-78f3-4121-9ac0-e402df804ada",
+      "name": "Normalization7"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "adf0a03b-1f5a-4c50-850c-1cd1c57d6c50",
+              "leftValue": "={{ $json.isDraft }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        720
+      ],
+      "id": "6e60188a-0ed2-4235-b48b-d590edcb88bb",
+      "name": "isArchived?6"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "skuLower",
+              "field2": "skuLower"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Merge (Wait for Both)6",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        624
+      ],
+      "id": "0a14fd45-4a37-4e2e-8e0b-7aec2633b6a6"
+    },
+    {
+      "parameters": {
+        "url": "=https://pim.plytix.com/api/v1/products/{{ $json.plytixId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $item(0).$node[\"Merge Token + LastSync2\"].json.access_token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 8,
+              "batchInterval": 5000
+            }
+          }
+        }
+      },
+      "name": "GET Plytix Product by ID7",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1728,
+        640
+      ],
+      "id": "b1bdf4da-22f5-4cd4-8176-fc91f16239d3",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "skuLower",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2448,
+        720
+      ],
+      "id": "6ea5aa99-56e3-4d5a-92c1-15165ea3d719",
+      "name": "Merge Plytix Data to Webflow Data6"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Copy id to plytixId and remove the original id\nconst items = $input.all();\nfor (const item of items) {\n  item.json.plytixId = item.json.id ?? null; // keep nulls if any\n  delete item.json.id; // remove the old key to avoid merge collisions\n}\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        496
+      ],
+      "id": "8c9309a0-a3f9-451d-b9f3-1f81427d8997",
+      "name": "Code15"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nfor (const item of items) {\n  item.json.webflowCMSId = item.json.id ?? null;\n  delete item.json.id;\n}\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        896
+      ],
+      "id": "88e3c4ce-b4b2-46de-b6fe-4e1c0bb68b38",
+      "name": "Code16"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bbf66060-d7bb-414d-b7a2-dc5c8736fde0",
+              "leftValue": "={{\n  Object.keys($json.setPayload?.product || {}).length > 0 ||\n  Object.keys($json.clearPayload?.product || {}).length > 0 ||\n  Object.keys($json.setPayload?.sku || {}).length > 0 ||\n  Object.keys($json.clearPayload?.sku || {}).length > 0 ||\n  Object.values($json.assetReplacements || {}).length > 0\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2864,
+        720
+      ],
+      "id": "5be4fb94-376d-4ed5-9b2c-edb84dd9d1b7",
+      "name": "If10"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ======================= CONFIG (edit these) =======================\nconst MULTIREF_KEY = \"sibling-variants\";     // child-side: Webflow multiref field to link siblings\nconst VARIANTS_KEY = \"variants\";             // parent-side: Webflow multiref field listing all children\nconst PARENT_TEXT_KEY = \"plytix-parent-id\";  // Optional: Webflow text field to store Plytix _parent_id (\"\" to disable)\n// ===== CATEGORY CONFIG (multiref only) =====\nconst CATEGORY_MULTIREF_KEY = \"categories\";  // <-- Webflow multiref field API key on your Product collection\nconst TAKE_LEAF_ONLY = false;                // true = only leaf per path; false = all levels\n// ==================================================================\n\n\n// ======================= HELPER FUNCTIONS =======================\n\n// ---------- General-purpose ----------\n\nfunction arrayify(x){ return !x ? [] : (Array.isArray(x) ? x : [x]); }\nfunction uniq(arr){ return Array.from(new Set(arr)); }\nfunction catUniq(arr){ return Array.from(new Set(arr)); }\n\nconst norm = v => (v === null || v === undefined) ? \"\" : String(v).trim();\n\nfunction sameIdSet(a=[], b=[]){\n  const A = uniq(a.filter(x=>HEX24.test(x))).sort();\n  const B = uniq(b.filter(x=>HEX24.test(x))).sort();\n  if (A.length !== B.length) return false;\n  for (let i=0;i<A.length;i++) if (A[i] !== B[i]) return false;\n  return true;\n}\n\n\n// ---------- String / URL helpers ----------\n\nfunction asUrl(u) {\n  const raw = (u && typeof u === \"object\") ? u.url : u;\n  const s = norm(raw);\n  if (!s) return \"\";\n  try {\n    const urlObj = new URL(s);\n    urlObj.pathname = urlObj.pathname\n      .split(\"/\")\n      .map(segment => {\n        if (!segment) return segment;\n        try {\n          return encodeURIComponent(decodeURIComponent(segment));\n        } catch {\n          return encodeURIComponent(segment);\n        }\n      })\n      .join(\"/\");\n    return urlObj.toString();\n  } catch {\n    return encodeURI(s);\n  }\n}\n\nfunction slugify(text) {\n  return String(text ?? \"\")\n    .normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\")\n    .toLowerCase().trim()\n    .replace(/[^a-z0-9]+/g, \"-\")\n    .replace(/^-+|-+$/g, \"\");\n}\n\nfunction filenameFrom(urlOrName) {\n  const s = norm(urlOrName);\n  if (!s) return \"\";\n  return s.split(\"?\")[0].split(\"/\").pop().toLowerCase();\n}\n\n\n// ---------- HTML / text transformation helpers ----------\n\nfunction convertHtmlBulletsToCsv(htmlString, addSpace = true) {\n  if (!htmlString) return '';\n  const liRegex = /<li[^>]*>(.*?)<\\/li>/gs;\n  const values = [];\n  let match;\n  while ((match = liRegex.exec(htmlString)) !== null) {\n    let text = match[1]\n      .replace(/<[^>]+>/g, '')\n      .replace(/&nbsp;/g, ' ')\n      .replace(/&amp;/g, '&')\n      .replace(/&lt;/g, '<')\n      .replace(/&gt;/g, '>')\n      .replace(/&quot;/g, '\"')\n      .trim();\n    if (text.includes(',') || text.includes('\"') || text.includes('\\n')) {\n      text = `${text.replace(/\"/g, '\"\"')}`;\n    }\n    values.push(text);\n  }\n  const separator = addSpace ? ', ' : ',';\n  return values.join(separator);\n}\n\n\n// ---------- Packaging tooltip transformer ----------\n\nfunction transformPackagingTooltip(rawValue) {\n  const value = norm(rawValue);\n  if (!value) return \"\";\n\n  const options = value.split(',').map(opt => norm(opt)).filter(Boolean);\n  if (options.length === 0) return \"\";\n\n  const parsed = options.map(opt => {\n    const match = opt.match(/^(\\d+)\\s*(L|mL|l|ml|ML)\\s+(.+)$/i);\n    if (!match) return null;\n    const size = parseInt(match[1], 10);\n    const unit = match[2].toUpperCase() === 'ML' ? 'mL' : 'L';\n    const typeRaw = match[3].trim().toLowerCase();\n    let type;\n    if (typeRaw.includes('bag')) type = 'bag';\n    else if (typeRaw.includes('drum')) type = 'drum';\n    else if (typeRaw.includes('supersack')) type = 'supersack';\n    else type = typeRaw;\n    return { size, unit, type, key: `${size}${unit}-${type}` };\n  }).filter(Boolean);\n\n  if (parsed.length === 0) return \"\";\n\n  const seen = new Set();\n  const deduped = parsed.filter(p => {\n    if (seen.has(p.key)) return false;\n    seen.add(p.key);\n    return true;\n  });\n\n  const grp = {};\n  for (const p of deduped) {\n    if (!grp[p.type]) grp[p.type] = [];\n    grp[p.type].push(p);\n  }\n\n  for (const type in grp) {\n    grp[type].sort((a, b) => {\n      const aML = a.unit === 'L' ? a.size * 1000 : a.size;\n      const bML = b.unit === 'L' ? b.size * 1000 : b.size;\n      return aML - bML;\n    });\n  }\n\n  const typeOrder = ['bag', 'drum', 'supersack'];\n  const otherTypes = Object.keys(grp).filter(t => !typeOrder.includes(t)).sort();\n  const orderedTypes = [...typeOrder.filter(t => grp[t]), ...otherTypes];\n\n  const parts = [];\n  for (const type of orderedTypes) {\n    const items = grp[type];\n    if (!items || items.length === 0) continue;\n    const sizes = items.map(p => `${p.size}${p.unit}`);\n    let displayName;\n    if (type === 'bag') displayName = sizes.length === 1 ? 'polypropylene bag' : 'polypropylene bags';\n    else if (type === 'drum') displayName = sizes.length === 1 ? 'drum' : 'drums';\n    else if (type === 'supersack') displayName = sizes.length === 1 ? 'supersack' : 'supersacks';\n    else displayName = sizes.length === 1 ? type : `${type}s`;\n\n    let sizeStr;\n    if (sizes.length === 1) sizeStr = sizes[0];\n    else if (sizes.length === 2) sizeStr = `${sizes[0]} and ${sizes[1]}`;\n    else sizeStr = sizes.slice(0, -1).join(', ') + ', and ' + sizes[sizes.length - 1];\n\n    parts.push(`${sizeStr} ${displayName}`);\n  }\n\n  if (parts.length === 0) return \"\";\n  let combined;\n  if (parts.length === 1) combined = parts[0];\n  else if (parts.length === 2) combined = `${parts[0]} and ${parts[1]}`;\n  else combined = parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1];\n\n  return `Available in ${combined} to maintain freshness.`;\n}\n\n\n// ---------- HTML comparison helper ----------\n\nfunction normalizeHtmlForCompare(s) {\n  s = norm(s);\n  if (!s) return \"\";\n  s = s.replace(/&nbsp;/gi, \" \").replace(/\\s+/g, \" \");\n  s = s\n    .replace(/https?:\\/\\/cdn\\.prod\\.website-files\\.com\\/[0-9a-z/_\\-.%]+/gi, \"__WFCDN__\")\n    .replace(/https?:\\/\\/files\\.plytix\\.com\\/api\\/v1\\.1\\/file\\/public_files\\/pim\\/assets\\/[0-9a-f/_\\-.%]+/gi, \"__PLYASSET__\");\n  return s;\n}\n\n\n// ---------- SKU keyword search helper ----------\n\nfunction generateSKUKeywords(sku) {\n  const raw = sku.trim();\n  const lower = raw.toLowerCase();\n  const parts = lower.split(/[-\\s]+/).filter(Boolean);\n  const variants = new Set();\n\n  // 1. Original forms\n  variants.add(lower);\n  variants.add(parts.join(''));\n  variants.add(parts.join(' '));\n\n  // 2. Progressive concatenation from the LEFT\n  for (let i = 2; i <= parts.length; i++) {\n    variants.add(parts.slice(0, i).join(''));\n    variants.add(parts.slice(0, i).join('-'));\n    variants.add(parts.slice(0, i).join(' '));\n  }\n\n  // 3. Progressive concatenation from the RIGHT\n  for (let i = 1; i < parts.length; i++) {\n    variants.add(parts.slice(i).join(''));\n    variants.add(parts.slice(i).join('-'));\n    variants.add(parts.slice(i).join(' '));\n  }\n\n  // 4. Sliding window pairs\n  for (let i = 0; i < parts.length - 1; i++) {\n    variants.add(parts[i] + parts[i + 1]);\n    variants.add(parts[i] + '-' + parts[i + 1]);\n    variants.add(parts[i] + ' ' + parts[i + 1]);\n  }\n\n  // 5. Sliding window triples\n  for (let i = 0; i < parts.length - 2; i++) {\n    variants.add(parts[i] + parts[i + 1] + parts[i + 2]);\n    variants.add(parts[i] + '-' + parts[i + 1] + '-' + parts[i + 2]);\n    variants.add(parts[i] + ' ' + parts[i + 1] + ' ' + parts[i + 2]);\n  }\n\n  // 6. Mixed separators — concat first pair + rest\n  if (parts.length >= 3) {\n    const firstPairConcat = parts[0] + parts[1];\n    const rest = parts.slice(2);\n    variants.add(firstPairConcat + '-' + rest.join('-'));\n    variants.add(firstPairConcat + ' ' + rest.join(' '));\n    variants.add(firstPairConcat + '-' + rest.join(''));\n    variants.add(firstPairConcat + ' ' + rest.join(''));\n    for (let j = 1; j <= rest.length; j++) {\n      variants.add(firstPairConcat + ' ' + rest.slice(0, j).join(' '));\n      variants.add(firstPairConcat + '-' + rest.slice(0, j).join('-'));\n      variants.add(firstPairConcat + ' ' + rest.slice(0, j).join(''));\n    }\n  }\n\n  // 7. Last pair concatenated + front\n  if (parts.length >= 3) {\n    const lastPairConcat = parts[parts.length - 2] + parts[parts.length - 1];\n    const front = parts.slice(0, -2);\n    variants.add(front.join('-') + '-' + lastPairConcat);\n    variants.add(front.join(' ') + ' ' + lastPairConcat);\n    for (let j = 1; j <= front.length; j++) {\n      variants.add(front.slice(-j).join(' ') + ' ' + lastPairConcat);\n      variants.add(front.slice(-j).join('-') + '-' + lastPairConcat);\n      variants.add(front.slice(-j).join('') + lastPairConcat);\n      variants.add(front.slice(-j).join('') + ' ' + lastPairConcat);\n    }\n  }\n\n  // 8. Middle pair concatenated, outer parts separated\n  if (parts.length >= 4) {\n    for (let i = 0; i < parts.length - 1; i++) {\n      const before = parts.slice(0, i);\n      const merged = parts[i] + parts[i + 1];\n      const after = parts.slice(i + 2);\n      const all = [...before, merged, ...after];\n      variants.add(all.join(' '));\n      variants.add(all.join('-'));\n      variants.add(all.join(''));\n    }\n  }\n\n  // 9. Every possible split point (for SKUs with ≤ 6 parts)\n  if (parts.length <= 6) {\n    const numGaps = parts.length - 1;\n    const totalCombos = Math.pow(2, numGaps);\n    for (let mask = 0; mask < totalCombos; mask++) {\n      let result = parts[0];\n      for (let g = 0; g < numGaps; g++) {\n        const sep = (mask >> g) & 1 ? ' ' : '';\n        result += sep + parts[g + 1];\n      }\n      variants.add(result);\n    }\n  }\n\n  // 10. Individual parts (≥ 2 chars)\n  parts.forEach(p => { if (p.length >= 2) variants.add(p); });\n\n  // 11. Uppercase original\n  variants.add(raw.toUpperCase());\n  variants.add(parts.join('').toUpperCase());\n\n  // Remove short/empty\n  variants.forEach(v => { if (v.length < 2) variants.delete(v); });\n\n  return [...variants].join(', ');\n}\n\n\n// ---------- Multi-image helpers ----------\n\nfunction isImageUrl(u = \"\") {\n  return /\\.(png|jpe?g|gif|webp|svg)$/i.test((u || \"\").split(\"?\")[0]);\n}\n\nfunction canonFileFromUrl(u = \"\") {\n  const name = (u || \"\").split(\"?\")[0].split(\"/\").pop() || \"\";\n  return name.replace(/^[0-9a-f]{24}_/i, \"\").toLowerCase();\n}\n\nfunction canonFileFromWebflowItem(it = {}) {\n  const alt = (it.alt || \"\").toLowerCase();\n  const looksLikeFile = /\\.[a-z0-9]{2,4}$/i.test(alt);\n  return looksLikeFile ? alt : canonFileFromUrl(it.url || \"\");\n}\n\nfunction canonFileFromPlytixItem(it = {}) {\n  return (it.filename && /\\.[a-z0-9]{2,4}$/i.test(it.filename))\n    ? String(it.filename).toLowerCase()\n    : canonFileFromUrl(it.url || \"\");\n}\n\nfunction galleryFromPlytix(p) {\n  const arr = Array.isArray(p?.attributes?.product_images) ? p.attributes.product_images : [];\n  return arr\n    .filter(i => i?.url && isImageUrl(i.url))\n    .map(i => ({ url: i.url, alt: i.filename || \"\" }));\n}\n\n// Generic gallery extractor by attribute key\nfunction galleryFromPlytixByKey(p, key) {\n  const arr = Array.isArray(p?.attributes?.[key]) ? p.attributes[key] : [];\n  return arr\n    .filter(i => i?.url && isImageUrl(i.url))\n    .map(i => ({ url: i.url, alt: i.filename || \"\" }));\n}\n\n// Certification logos helper — uses asUrl() for spaces in filenames\nfunction certificationLogosFromPlytix(p) {\n  const arr = Array.isArray(p?.attributes?.certification_logos) ? p.attributes.certification_logos : [];\n  return arr\n    .filter(i => i?.url && isImageUrl(i.url))\n    .map(i => ({ url: asUrl(i.url), alt: i.filename || \"\" }));\n}\n\nfunction sameImageList(pv = [], wv = []) {\n  const a = pv.map(canonFileFromPlytixItem).filter(Boolean).sort();\n  const b = wv.map(canonFileFromWebflowItem).filter(Boolean).sort();\n  if (a.length !== b.length) return false;\n  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;\n  return true;\n}\n\n// Optional lightweight fingerprint\nlet cryptoMod = null;\ntry { cryptoMod = require(\"crypto\"); } catch (e) {}\nfunction galleryFingerprint(p) {\n  const ids = (p?.attributes?.product_images || [])\n    .filter(i => i?.url && isImageUrl(i.url))\n    .map(i => i.id || canonFileFromPlytixItem(i));\n  ids.sort();\n  const joined = ids.join(\"|\");\n  return cryptoMod ? cryptoMod.createHash(\"sha1\").update(joined).digest(\"hex\") : joined;\n}\n\n\n// ---------- Single-asset compare ----------\n\nfunction assetCmp(pv, wv) {\n  const pu = norm(pv?.url), wu = norm(wv?.url);\n  const pa = norm(pv?.alt), wa = norm(wv?.alt);\n  if (!pu && !wu) return false;\n  const pFile = canonFileFromPlytixItem(pv) || filenameFrom(pu);\n  const wFile = canonFileFromWebflowItem(wv) || filenameFrom(wu);\n  return pFile !== wFile || pa !== wa;\n}\n\n\n// ---------- Number & boolean coercion ----------\n\nfunction toNumber(val) {\n  if (val === null || val === undefined || val === \"\") return null;\n  const n = Number(String(val).replace(/,/g, \"\").trim());\n  return Number.isFinite(n) ? n : null;\n}\n\nfunction toBoolean(val) {\n  if (val === null || val === undefined) return null;\n  if (typeof val === \"boolean\") return val;\n  const s = String(val).trim().toLowerCase();\n  if ([\"1\",\"true\",\"yes\",\"y\",\"on\"].includes(s)) return true;\n  if ([\"0\",\"false\",\"no\",\"n\",\"off\"].includes(s)) return false;\n  return null;\n}\n\nfunction fmtNumberTrim(n) {\n  if (n === null || n === undefined) return \"\";\n  const x = Number(n);\n  if (!Number.isFinite(x)) return \"\";\n  const s = x.toFixed(4);\n  return s.replace(/\\.?0+$/,\"\");\n}\n\n\n// ---------- Plytix thumbnail picker ----------\n\nfunction getPlytixThumb(p) {\n  if (p?.thumbnail?.url) {\n    return {\n      url: p.thumbnail.url,\n      alt: p.thumbnail.filename || filenameFrom(p.thumbnail.url) || \"\"\n    };\n  }\n  if (Array.isArray(p?.assets) && p.assets.length > 0) {\n    const a = p.assets.find(x => x?.url) || p.assets[0];\n    return {\n      url: a?.url || \"\",\n      alt: a?.filename || filenameFrom(a?.url || \"\") || \"\"\n    };\n  }\n  return { url: \"\", alt: \"\" };\n}\n\n\n// ---------- Robust Webflow CMS ID getter ----------\n\nfunction getWebflowItemId(wf = {}) {\n  return wf.webflowCMSId\n      || wf.id\n      || wf._id\n      || wf.itemId\n      || wf.fieldData?.id\n      || wf.fieldData?._id\n      || wf.fieldData?.itemId\n      || wf.item?.id\n      || wf.item?._id\n      || wf.item?.itemId\n      || null;\n}\n\n\n// ======================= MULTI-REF NORMALIZATION =======================\n\nconst HEX24 = /^[0-9a-f]{24}$/i;\n\nfunction asItemIds(val) {\n  if (!val) return [];\n  const arr = Array.isArray(val) ? val : [val];\n  return arr.map(x => {\n    if (!x) return null;\n    if (typeof x === \"string\") return HEX24.test(x) ? x : null;\n    if (typeof x === \"object\") {\n      return getWebflowItemId(x) || x.id || x._id || x.itemId || null;\n    }\n    return null;\n  }).filter(Boolean);\n}\n\n\n// ======================= CATEGORIES: hard-coded Name→ID map =======================\n\nfunction normalizeName(s) {\n  return String(s || \"\")\n    .normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\")\n    .toLowerCase()\n    .replace(/&/g, \"and\")\n    .replace(/[^a-z0-9]+/g, \" \")\n    .trim();\n}\n\nconst RAW_CAT_NAME_TO_ID = {\n  \"Calgon Carbons\": \"68d09fc1a4a52763bf3c657d\",\n  \"Phoenix Parts & Accessories\": \"68d09fc1e1e4651f5343dd53\",\n  \"CLïR 3000 SERIES - Type I Water Systems (formerly Aries)\": \"68d09fc1a53a47caf346295c\",\n  \"Aries Lab Water Systems\": \"68d09fc1397a21f029cfab72\",\n  \"Gemini Lab Water Systems\": \"68d09fc193a38a1d0f12a572\",\n  \"Hydra Parts & Accessories\": \"68d09fc146e749fd22847730\",\n  \"RO Consumables\": \"68d09fc1af35bbf193ff2820\",\n  \"CLïR 5000 Consumables\": \"68d09fc19e0e81a96e2ab5a0\",\n  \"CLiR Consumables,Consumables & Accessories\": \"68d09fc1bd96b4270251e1a2\",\n  \"Aries Consumables\": \"68d09fc1dfec0b28f2a5f964\",\n  \"Hydra Deionization Filter Kits\": \"68d09fc0cf3e1c5acdc9bc20\",\n  \"Aries Parts & Accessories\": \"68d09fc0ab8eac4ad434c338\",\n  \"Phoenix Consumables\": \"68d09fc0c50b8dffe5d9ebf0\",\n  \"Phoenix Lab Water Systems\": \"68d09fc0fe9ff61a7bae69ed\",\n  \"CLïR 5000 Consumables,Consumables & Accessories\": \"68d09fc09b59179f7b6c1a86\",\n  \"Inert Spacer\": \"68d09fc02e97cdfb1f9e3e5c\",\n  \"Other Media\": \"68d09fc0c0d89aa11d3daa7e\",\n  \"Gemini Consumables\": \"68d09fc0fd4c2925939704b5\",\n  \"Replacement Filter Cartridge Kits\": \"68d09fc0b0f072fe91ae9987\",\n  \"Weak Base Anion Resins,Media\": \"68d09fc0bcfa8779bb26f7ca\",\n  \"Water Add-on Tests\": \"68d09fc0ff501cf1eb75d1ab\",\n  \"Resin Test Kits\": \"68d09fc0c0800700bd67ad7d\",\n  \"PEDI Tank Kits\": \"68d09fc0e57aa4d75c83fb3b\",\n  \"Powdered Resins\": \"68d09fbf21963be2234413c2\",\n  \"Bituminous Coal Carbons\": \"68d09fbf4ce2c544e72cb925\",\n  \"Catalyst\": \"68d09fbf06f3e37df749a195\",\n  \"CLïR 3000 Consumables\": \"68d09fbf1c8715731f37120f\",\n  \"CLiR Consumables\": \"68d09fbfb58c409fcecf4eeb\",\n  \"Hydra Contaminant Removal Filter Kits\": \"68d09fbfb77de4110321f7db\",\n  \"Inline Filter Cartridges\": \"68d09fbffecef0db300dd9b8\",\n  \"Chemicals\": \"68d09fbf486834e952ba09ec\",\n  \"CLïR 5000 Series - Type I Water Systems (formerly Phoenix)\": \"68d09fbf3091d209ac8a12bc\",\n  \"CLïR Lab Water Systems\": \"68d09fbf34f5b7b260e70b7c\",\n  \"Miscellaneous Parts\": \"68d09fbedf7b04e58ec75a2b\",\n  \"Hydra Replacement Filter Kits\": \"68d09fbebd96b4270251e135\",\n  \"Catalytic Carbons\": \"68d09fbee6d195deee233417\",\n  \"Adsorbent\": \"68d09fbee8c11d8273cc367f\",\n  \"Unix Cartridge Systems\": \"68d09fbe1c2cdde8a2b4f95a\",\n  \"Vega Filters & Replacement Packs\": \"68d09fbed4f79d397dc676c3\",\n  \"Vega Lab Water Systems\": \"68d09fbed306235b1d5a1445\",\n  \"System Consumables\": \"68d09fbefecef0db300dd984\",\n  \"Granular Activated Carbon\": \"68d09fbed7393226b89f69ef\",\n  \"Water Test Kits\": \"68d09fbd6aeb81ed08155373\",\n  \"Lab Tests\": \"68d09fbd14a055da896a0839\",\n  \"Chelating Resin\": \"68d09fbde7c6525041ab0081\",\n  \"Coconut Shell Carbons\": \"68d09fbdd4f79d397dc6768b\",\n  \"Specialty Carbons\": \"68d09fbd8f5b73884e6e5cb5\",\n  \"Hydra Housings\": \"68d09fbdb7c12bfd8383a06b\",\n  \"Mixed Bed Resin\": \"68d09fbd38608ca716de7b85\",\n  \"Laboratory Filters\": \"68d09fbda6576bccd39d11e4\",\n  \"Hydra Water Filtration Systems\": \"68d09fbcdfec0b28f2a5f915\",\n  \"Weak Acid Cation Resins\": \"68d09fbc1c8715731f3711a4\",\n  \"Hydra Pre-Configured Systems\": \"68d09fbc5b404168518a599a\",\n  \"Weak Base Anion Resins\": \"68d09fbcf891b636de2a1bf3\",\n  \"Water Systems\": \"68d09fbcdd73eabdd50dd5e8\",\n  \"Selective Exchanger\": \"68d09fbc76a874c46be2b195\",\n  \"Specialty Media\": \"68d09fbce6d195deee2333c2\",\n  \"Strong Acid Cation Resins\": \"68d09fbc01c4e0ebcf1d18f7\",\n  \"Strong Base Anion Resins\": \"68d09fbc32406c818ec751f7\",\n  \"Ion Exchange Resin\": \"68d09fbc8e70612690f5f8b3\",\n  \"CLiR Add-Ons, Parts & Accessories\": \"6891904f4b9ecc28d4bea3b0\",\n  \"Media\": \"68918f25ff4adaef290f85f5\",\n  \"Inline Filter Cartridges \": \"688c55ba894768219dd0f9d7\",\n  \"Pro Series Drop-in Filters (AF)\": \"688c486604ea93664b7f163b\",\n  \"Drop-in Filter Cartridges\": \"688c486604ea93664b7f1633\",\n  \"Filter Cartridges\": \"688c486604ea93664b7f162b\",\n  \"Consumables & Accessories\": \"688c486604ea93664b7f1623\"\n};\n\nconst CATEGORY_ID_BY_NAME = Object.fromEntries(\n  Object.entries(RAW_CAT_NAME_TO_ID).map(([k, v]) => [normalizeName(k), v])\n);\n\nfunction idsFromNamesByHardMap(names = []) {\n  const out = [];\n  for (const n of names) {\n    const id = CATEGORY_ID_BY_NAME[normalizeName(n)];\n    if (id && HEX24.test(id)) out.push(id);\n  }\n  return Array.from(new Set(out));\n}\n\n\n// ======================= APPLICATIONS: helpers + lookup =======================\n\nlet APP_ID_BY_NAME = {};\ntry {\n  const appNode = $('Application and Contaminant5').first().json;\n  const appData = appNode?.application || {};\n  APP_ID_BY_NAME = Object.fromEntries(\n    Object.entries(appData).map(([name, id]) => [normalizeName(name), id])\n  );\n} catch (e) {\n  console.log(\"Warning: Could not load application data:\", e.message);\n}\n\nfunction appExtractNamesFromPlytix(p) {\n  const raw = norm(p?.attributes?.primary_applications);\n  if (!raw) return [];\n  return raw.split(',').map(name => name.trim()).filter(Boolean);\n}\n\nfunction appResolveIdsFromNames(names = []) {\n  const isHex24 = id => /^[0-9a-f]{24}$/i.test(String(id || \"\"));\n  const ids = [];\n  for (const name of names) {\n    const normalizedName = normalizeName(name);\n    const id = APP_ID_BY_NAME[normalizedName];\n    if (id && isHex24(id)) ids.push(id);\n  }\n  return catUniq(ids);\n}\n\n\n// ======================= BUILD SIBLING GROUPS BY _parent_id =======================\n\nconst incoming = $input.all().map(i => i.json || {});\nconst groups = new Map();\n\nfor (const wf of incoming) {\n  const p = (wf.data && wf.data[0]) ? wf.data[0] : {};\n  const parentId = p?._parent_id || null;\n  const sku = wf?.fieldData?.sku || p?.sku || \"\";\n  const webflowCMSId = getWebflowItemId(wf);\n  if (!parentId) continue;\n  if (!groups.has(parentId)) groups.set(parentId, []);\n  groups.get(parentId).push({ sku, webflowCMSId });\n}\n\n\n// ======================= MAIN MAPPING LOOP =======================\n\nreturn incoming.map(item => {\n  const wf = item || {};\n  const plytix = (wf.data && wf.data[0]) ? wf.data[0] : {};\n\n  const nameFromPlytix = plytix.label || plytix.sku || \"\";\n  const webflowCMSId = getWebflowItemId(wf);\n  const existingSlug = norm(wf.fieldData?.slug);\n\n  // ---- Slug policy: create-only (or missing) ----\n  const slugCandidate = slugify(nameFromPlytix);\n  const requiredSlug = (!webflowCMSId || !existingSlug) ? slugCandidate : existingSlug;\n\n  // Other identifiers\n  const webflowSku = wf.fieldData?.sku || \"\";\n  const plytixId = plytix.id || null;\n  const plytixSku = plytix.sku || \"\";\n  const parentId = plytix._parent_id || null;\n\n\n  // ---- Collect category names from Plytix ----\n  const catPaths = arrayify(plytix?.categories).map(c => arrayify(c?.path).filter(Boolean));\n  let catNames = [];\n  for (const path of catPaths){\n    if (path.length === 0) continue;\n    if (TAKE_LEAF_ONLY) {\n      catNames.push(path[path.length - 1]);\n    } else {\n      catNames.push(...path);\n    }\n  }\n  catNames = uniq(catNames).filter(Boolean);\n\n  // Fallback: derive from attributes if needed\n  if (catNames.length === 0){\n    const top = norm(plytix?.attributes?.media_category);\n    const mid = norm(plytix?.attributes?.media_sub_category);\n    const names = TAKE_LEAF_ONLY ? [mid || top].filter(Boolean) : [top, mid].filter(Boolean);\n    catNames = uniq(names);\n  }\n\n  // ---- Resolve to Webflow IDs via hard-coded Name -> ID map ----\n  const catIdsResolved = idsFromNamesByHardMap(catNames);\n\n\n  // ===== REMOVE DUPLICATE IMAGES FROM PLYTIX ONLY =====\n  function getImageAlt(img) {\n    if (!img) return \"\";\n    return norm(img.alt || img.filename || \"\");\n  }\n  const plytixMainImage = getPlytixThumb(plytix);\n  const plytixMainAlt = getImageAlt(plytixMainImage);\n  if (plytixMainAlt && plytix.attributes?.product_images) {\n    plytix.attributes.product_images = plytix.attributes.product_images.filter(img => {\n      return getImageAlt(img) !== plytixMainAlt;\n    });\n  }\n\n\n  // ======================= FIELD MAPPING DEFINITIONS =======================\n  const defs = [\n\n    // --- Core fields ---\n    { key: \"sku\", target: \"sku\", type: \"text\",\n      getP: p => norm(p.sku),\n      getW: w => norm(w.fieldData?.sku) },\n\n    { key: \"name\", target: \"product\", type: \"text\",\n      getP: () => nameFromPlytix,\n      getW: w => norm(w.fieldData?.name) },\n\n    { key: \"slug\", target: \"product\", type: \"text\",\n      getP: () => requiredSlug,\n      getW: w => norm(w.fieldData?.slug) },\n\n    // --- Images (SKU-level) ---\n    { key: \"main-image\", target: \"sku\", type: \"asset\", isAsset: true,\n      getP: p => getPlytixThumb(p),\n      getW: w => ({\n        url: w.fieldData?.[\"main-image\"]?.url || \"\",\n        alt: w.fieldData?.[\"main-image\"]?.alt || \"\",\n        fileId: w.fieldData?.[\"main-image\"]?.fileId || null\n      }),\n      cmp: assetCmp },\n\n    { key: \"more-images\", target: \"sku\", type: \"assetList\", isAssetList: true,\n      getP: p => galleryFromPlytix(p),\n      getW: w => Array.isArray(w.fieldData?.[\"more-images\"]) ? w.fieldData[\"more-images\"] : [],\n      cmp: (pv, wv) => !sameImageList(pv, wv) },\n\n    { key: \"certification-logos\", target: \"sku\", type: \"assetList\", isAssetList: true,\n      getP: p => certificationLogosFromPlytix(p),\n      getW: w => Array.isArray(w.fieldData?.[\"certification-logos\"]) ? w.fieldData[\"certification-logos\"] : [],\n      cmp: (pv, wv) => !sameImageList(pv, wv) },\n\n    { key: \"plytix-images-fingerprint\", target: \"sku\", type: \"text\",\n      getP: p => galleryFingerprint(p),\n      getW: w => norm(w.fieldData?.[\"plytix-images-fingerprint\"]) },\n\n    { key: \"variation-name\", target: \"sku\", type: \"text\",\n      getP: p => norm(p.attributes?.variation_name ?? p.variation_name),\n      getW: w => norm(w.fieldData?.[\"variation-name\"]) },\n\n    // --- Product fields ---\n    { key: \"50-mesh-300-mm\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.[\"__50_mesh_300_m\"]),\n      getW: w => norm(w.fieldData?.[\"50-mesh-300-mm\"]) },\n\n    { key: \"primary-applications\", target: \"product\", type: \"text\",\n      getP: p => {\n        const val = norm(p.attributes?.primary_applications);\n        return val ? val.replace(/,\\s*/g, ', ') : \"\";\n      },\n      getW: w => norm(w.fieldData?.[\"primary-applications\"]) },\n\n    { key: \"contaminants\", target: \"product\", type: \"text\",\n      getP: p => {\n        const val = norm(p.attributes?.target_contaminants);\n        return val ? val.replace(/,\\s*/g, ', ') : \"\";\n      },\n      getW: w => norm(w.fieldData?.[\"contaminants\"]) },\n\n    { key: \"media-color\", target: \"product\", type: \"text\",\n      getP: p => {\n        const color = norm(p.attributes?.color);\n        const mediaCat = norm(p.attributes?.media_category);\n        return color || mediaCat || \"\";\n      },\n      getW: w => norm(w.fieldData?.[\"media-color\"]) },\n\n    { key: \"media-structure\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.media_structure),\n      getW: w => norm(w.fieldData?.[\"media-structure\"]) },\n\n    { key: \"media-sub-category\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.media_sub_category),\n      getW: w => norm(w.fieldData?.[\"media-sub-category\"]) },\n\n    { key: \"particle-size\", target: \"product\", type: \"text\",\n      getP: p => {\n        const minRaw = norm(p.attributes?.mesh_size_min);\n        const maxRaw = norm(p.attributes?.mesh_size_max);\n        const extractValue = (str) => {\n          if (!str) return \"\";\n          const match = str.match(/^([^(]+)/);\n          return match ? match[1].trim() : \"\";\n        };\n        const minVal = extractValue(minRaw);\n        const maxVal = extractValue(maxRaw);\n        if (minVal && maxVal) return `${maxVal} to ${minVal} US Mesh`;\n        else if (minVal) return `${minVal} US Mesh`;\n        else if (maxVal) return `${maxVal} US Mesh`;\n        else return \"\";\n      },\n      getW: w => norm(w.fieldData?.[\"particle-size\"]) },\n\n    { key: \"moisture-retention\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.moisture_retention),\n      getW: w => norm(w.fieldData?.[\"moisture-retention\"]) },\n\n    { key: \"physical-form\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.physical_form),\n      getW: w => norm(w.fieldData?.[\"physical-form\"]) },\n\n    { key: \"sample-price\", target: \"product\", type: \"number\",\n      getP: p => toNumber(p.attributes?.sample_price_usd),\n      getW: w => toNumber(w.fieldData?.[\"sample-price\"]) },\n\n    { key: \"price\", target: \"product\", type: \"number\",\n      getP: p => toNumber(p.attributes?.standardunitprice),\n      getW: w => toNumber(w.fieldData?.[\"price\"]) },\n\n    { key: \"sample-available\", target: \"product\", type: \"boolean\",\n      getP: p => toBoolean(p.attributes?.sample_available),\n      getW: w => toBoolean(w.fieldData?.[\"sample-available\"]) },\n\n    { key: \"kosher-certified\", target: \"product\", type: \"boolean\",\n      getP: p => toBoolean(p.attributes?.kosher_certified),\n      getW: w => toBoolean(w.fieldData?.[\"kosher-certified\"]) },\n\n    { key: \"halal-certified\", target: \"product\", type: \"boolean\",\n      getP: p => toBoolean(p.attributes?.halal_certified),\n      getW: w => toBoolean(w.fieldData?.[\"halal-certified\"]) },\n\n    { key: \"operating-temp-f\", target: \"product\", type: \"number\",\n      getP: p => toNumber(p.attributes?.operating_temp_f),\n      getW: w => toNumber(w.fieldData?.[\"operating-temp-f\"]) },\n\n    { key: \"max-temp-f\", target: \"product\", type: \"number\",\n      getP: p => toNumber(p.attributes?.max_temp_f),\n      getW: w => toNumber(w.fieldData?.[\"max-temp-f\"]) },\n\n    { key: \"product-line-2\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.product_line),\n      getW: w => norm(w.fieldData?.[\"product-line-2\"]) },\n\n    { key: \"shipping-weight\", target: \"product\", type: \"number\",\n      getP: p => {\n        const primary = toNumber(p.attributes?.shipweight);\n        if (primary !== null) return primary;\n        return toNumber(p.attributes?.ship_wt_lbsft3);\n      },\n      getW: w => toNumber(w.fieldData?.[\"shipping-weight\"]) },\n\n    { key: \"extended-description-2\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.extended_description),\n      getW: w => norm(w.fieldData?.[\"extended-description-2\"]) },\n\n    { key: \"short-description-3\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.short_description),\n      getW: w => norm(w.fieldData?.[\"short-description-3\"]) },\n\n    // --- Document links ---\n    { key: \"product-data-sheet\", target: \"product\", type: \"text\",\n      getP: p => asUrl(\n        (p.attributes?.spec && typeof p.attributes.spec === \"object\")\n          ? p.attributes.spec.url\n          : p.attributes?.spec\n      ),\n      getW: w => norm(w.fieldData?.[\"product-data-sheet\"]) },\n\n    { key: \"technical-data-sheet\", target: \"product\", type: \"text\",\n      getP: p => asUrl(\n        (p.attributes?.technical_data_sheet && typeof p.attributes.technical_data_sheet === \"object\")\n          ? p.attributes.technical_data_sheet.url\n          : p.attributes?.technical_data_sheet\n      ),\n      getW: w => norm(w.fieldData?.[\"technical-data-sheet\"]) },\n\n    { key: \"safety-data-sheet\", target: \"product\", type: \"text\",\n      getP: p => asUrl(\n        (p.attributes?.sds && typeof p.attributes.sds === \"object\")\n          ? p.attributes.sds.url\n          : p.attributes?.sds\n      ),\n      getW: w => norm(w.fieldData?.[\"safety-data-sheet\"]) },\n\n    // --- Additional fields ---\n    { key: \"acid-washed\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.acid_washed),\n      getW: w => norm(w.fieldData?.[\"acid-washed\"]) },\n\n    { key: \"reach-registered\", target: \"product\", type: \"boolean\",\n      getP: p => toBoolean(p.attributes?.reach_registered),\n      getW: w => toBoolean(w.fieldData?.[\"reach-registered\"]) },\n\n    { key: \"headline\", target: \"product\", type: \"text\",\n      getP: p => norm(p.attributes?.headline),\n      getW: w => norm(w.fieldData?.[\"headline\"]) },\n\n    // --- Features & benefits (CSV) ---\n    { key: \"features-and-benefits\", target: \"product\", type: \"text\",\n      getP: p => convertHtmlBulletsToCsv(p.attributes?.features_benefits),\n      getW: w => norm(w.fieldData?.[\"features-and-benefits\"]) },\n\n    // --- Features & benefits raw HTML ---\n    { key: \"features-and-benefits-field\", target: \"product\", type: \"text\",\n      getP: p => p.attributes?.features_benefits,\n      getW: w => norm(w.fieldData?.[\"features-and-benefits-field\"]) },\n\n    // --- Meets ANSI/NSF (boolean) ---\n    { key: \"meets_ansi__nsf\", target: \"product\", type: \"boolean\",\n      getP: p => norm(p.attributes?.meets_ansi__nsf),\n      getW: w => norm(w.fieldData?.[\"meets-ansi-nsf\"]) },\n\n    // --- Search query keywords (generated from SKU) ---\n    { key: \"search-query\", target: \"product\", type: \"text\",\n      getP: p => generateSKUKeywords(p.sku),\n      getW: w => norm(w.fieldData?.[\"search-query\"]) },\n\n    // --- Product tooltip message (packaging transformer) ---\n    { key: \"product-tooltip-message\", target: \"product\", type: \"text\",\n      getP: p => transformPackagingTooltip(p.attributes?.standard_packaging_metric),\n      getW: w => norm(w.fieldData?.[\"product-tooltip-message\"]) },\n  ];\n\n\n  // ======================= CHANGE DETECTION =======================\n\n  const changes = {};\n  const noChanges = {};\n  const setPayload = { product: {}, sku: {} };\n  const clearPayload = { product: {}, sku: {} };\n  const assetReplacements = {};\n\n  for (const d of defs) {\n    const pvRaw = d.getP(plytix);\n    const wvRaw = d.getW(wf);\n\n    let pv = pvRaw, wv = wvRaw;\n    if (d.type === \"number\") {\n      pv = toNumber(pvRaw);\n      wv = toNumber(wvRaw);\n    } else if (d.type === \"boolean\") {\n      pv = toBoolean(pvRaw);\n      wv = toBoolean(wvRaw);\n    } else if (d.type === \"text\") {\n      pv = norm(pvRaw);\n      wv = norm(wvRaw);\n    }\n\n    let different = false;\n    if (d.cmp) {\n      different = d.cmp(pv, wv);\n    } else if (d.isAsset) {\n      different = assetCmp(pv, wvRaw);\n    } else if (d.isAssetList) {\n      different = d.cmp ? d.cmp(pv, wvRaw) : true;\n    } else {\n      different = (pv !== wv);\n    }\n\n    if (different) {\n      if (d.key === \"slug\" && webflowCMSId) {\n        noChanges[d.key] = { target: d.target, plytixValue: wv, webflowValue: wv };\n        continue;\n      }\n      changes[d.key] = { target: d.target, plytixValue: pv, webflowValue: wv };\n\n      if (d.isAsset) {\n        if (!pv?.url) {\n          clearPayload[d.target][d.key] = {};\n        } else {\n          const encodedUrl = asUrl(pv.url);\n          setPayload[d.target][d.key] = { url: encodedUrl, alt: pv.alt || \"\" };\n          assetReplacements[d.key] = {\n            target: d.target,\n            oldFileId: wvRaw?.fileId || null,\n            newFileUrl: pv.url,\n            newFileAlt: pv.alt || \"\",\n          };\n        }\n      } else if (d.isAssetList) {\n        const list = Array.isArray(pv) ? pv : [];\n        setPayload[d.target][d.key] = list.map(x => ({\n          url: asUrl(x.url),\n          alt: x.alt || canonFileFromPlytixItem(x) || \"\"\n        }));\n      } else {\n        setPayload[d.target][d.key] = pv;\n      }\n    } else {\n      noChanges[d.key] = { target: d.target, plytixValue: pv, webflowValue: wv };\n    }\n  }\n\n\n  // ======================= CATEGORIES: apply =======================\n  try {\n    const desired = catIdsResolved;\n    if (CATEGORY_MULTIREF_KEY) {\n      const existing = asItemIds(wf.fieldData?.[CATEGORY_MULTIREF_KEY]);\n      if (!sameIdSet(existing, desired)) {\n        setPayload.product[CATEGORY_MULTIREF_KEY] = desired;\n        changes[CATEGORY_MULTIREF_KEY] = {\n          target: \"product\",\n          plytixValue: desired,\n          webflowValue: existing\n        };\n      } else {\n        noChanges[CATEGORY_MULTIREF_KEY] = {\n          target: \"product\",\n          plytixValue: desired,\n          webflowValue: existing\n        };\n      }\n    }\n  } catch (e) {\n    (setPayload.meta || (setPayload.meta = {})).categoryError = String(e && e.message || e);\n  }\n\n\n  // ======================= APPLICATIONS: apply =======================\n  try {\n    const names = appExtractNamesFromPlytix(plytix);\n    const desired = appResolveIdsFromNames(names);\n    const APPLICATION_FIELD_KEY = \"application-field\";\n\n    if (APPLICATION_FIELD_KEY) {\n      const isHex24 = id => /^[0-9a-f]{24}$/i.test(String(id || \"\"));\n      const existing = asItemIds(wf.fieldData?.[APPLICATION_FIELD_KEY]).filter(isHex24);\n\n      const same = (a=[], b=[]) => {\n        const A = Array.from(new Set((a||[]).filter(isHex24))).sort();\n        const B = Array.from(new Set((b||[]).filter(isHex24))).sort();\n        if (A.length !== B.length) return false;\n        for (let i=0;i<A.length;i++) if (A[i] !== B[i]) return false;\n        return true;\n      };\n\n      if (!same(existing, desired)) {\n        setPayload.product[APPLICATION_FIELD_KEY] = desired;\n        changes[APPLICATION_FIELD_KEY] = {\n          target: \"product\",\n          plytixValue: desired,\n          webflowValue: existing\n        };\n      } else {\n        noChanges[APPLICATION_FIELD_KEY] = {\n          target: \"product\",\n          plytixValue: desired,\n          webflowValue: existing\n        };\n      }\n    }\n  } catch (e) {\n    (setPayload.meta || (setPayload.meta = {})).applicationError = String(e && e.message || e);\n  }\n\n\n  // ======================= SIBLING RESOLUTION =======================\n\n  let siblingRecordsAll = [];\n  let siblingRecords = [];\n\n  if (parentId && groups.has(parentId)) {\n    const allInGroup = groups.get(parentId);\n\n    siblingRecordsAll = allInGroup.filter(s =>\n      (s.sku || \"\") !== webflowSku &&\n      (!webflowCMSId || s.webflowCMSId !== webflowCMSId)\n    );\n\n    siblingRecords = siblingRecordsAll.filter(s => !!s.webflowCMSId);\n\n    const siblingIdsFromBatch = siblingRecords.map(s => s.webflowCMSId);\n    const existingIds = asItemIds(wf.fieldData?.[MULTIREF_KEY]);\n\n    const siblingIds = Array.from(new Set([...existingIds, ...siblingIdsFromBatch]))\n      .filter(id => HEX24.test(id) && (!webflowCMSId || id !== webflowCMSId));\n\n    if (siblingIds.length > 0) {\n      setPayload.product[MULTIREF_KEY] = siblingIds;\n    }\n  }\n\n\n  // ======================= PARENT VARIANTS MULTIREF =======================\n\n  if (!parentId && plytixId && groups.has(plytixId)) {\n    const children = groups.get(plytixId) || [];\n    const childIdsFromBatch = children.map(s => s.webflowCMSId).filter(id => HEX24.test(id));\n    const existingVariantIds = asItemIds(wf.fieldData?.[VARIANTS_KEY]);\n\n    const variantIds = Array.from(new Set([...existingVariantIds, ...childIdsFromBatch]))\n      .filter(id => HEX24.test(id));\n\n    if (variantIds.length > 0) {\n      setPayload.product[VARIANTS_KEY] = variantIds;\n    }\n  }\n\n  if (PARENT_TEXT_KEY && parentId) {\n    setPayload.product[PARENT_TEXT_KEY] = parentId;\n  }\n\n  const skuMoreImages = setPayload.sku[\"more-images\"] ?? null;\n  const skuCertificationLogos = setPayload.sku[\"certification-logos\"] ?? null;\n\n\n  // ======================= OUTPUT =======================\n\n  return {\n    json: {\n      webflowCMSId,\n      webflowSku,\n      plytixId,\n      plytixSku,\n      parentId,\n      required: { name: nameFromPlytix, slug: requiredSlug, override_slug: slugify(nameFromPlytix) },\n      changes,\n      noChanges,\n      setPayload,\n      clearPayload,\n      assetReplacements,\n      skuMoreImages,\n      skuCertificationLogos,\n      siblings: {\n        bySku: siblingRecordsAll.map(s => s.sku),\n        byCmsId: (siblingRecords || []).map(s => s.webflowCMSId).filter(Boolean)\n      }\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        720
+      ],
+      "id": "31984f91-664a-4256-b103-91e781393e55",
+      "name": "hasFieldChange Plytix-Webflow6"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32deac28-8a3d-4fdb-bf9d-1af1f1d94c98",
+              "name": "skuLower",
+              "value": "={{ $json.data && $json.data[0] ? String($json.data[0].sku || '').toLowerCase().replace(/-/g, \"\")  : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1936,
+        640
+      ],
+      "id": "d58d37a7-8c8e-4e86-ab99-8492c6a6de47",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const limit=10;const offset=0;const acc=[];const siteId='68946adda4d2576da0175083';return [{json:{limit,offset,acc,siteId}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        560
+      ],
+      "id": "d41b6749-fc2a-45b7-ad13-16363e74cebb",
+      "name": "Init Activated Carbon CMS Collection"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "siteId": "68636d14c78b5c674a185ab8",
+        "collectionId": "68be6ba45409cc9992801ad0",
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.webflow",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        560
+      ],
+      "id": "68dc0b0a-6ea1-4c5e-bf32-2d7e4383d5d0",
+      "name": "GET Activated Carbon Items",
+      "credentials": {
+        "webflowOAuth2Api": {
+          "id": "DLtFjTTCPmkG51NB",
+          "name": "Webflow-Resintech-C"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "skuLower",
+              "field2": "skuLower"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        496,
+        256
+      ],
+      "id": "c16c3c0f-2aaf-445a-83be-f3346c44ed90",
+      "name": "Merge17"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.webflow.com/v2/collections/68be6ba45409cc9992801ad0/items/{{ $json.id }}/live",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{ \"Authorization\":\"Bearer b6ad023e0a75dc14d09e0903dbd42848eee8b74012d91446c0749fbc4db95128\",\n\"Content-Type\":\"application/json\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        272
+      ],
+      "id": "9169e7e7-8971-4d0e-82ba-d426e8536a28",
+      "name": "Unpublish Item5"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "skuLower",
+              "field2": "skuLower"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        320,
+        912
+      ],
+      "id": "4e68cd8f-dec3-4ca9-820c-c76608d5129b",
+      "name": "Merge18"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.webflow.com/v2/collections/68be6ba45409cc9992801ad0/items/publish",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{ \"Authorization\":\"Bearer b6ad023e0a75dc14d09e0903dbd42848eee8b74012d91446c0749fbc4db95128\",\n\"Content-Type\":\"application/json\"\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"itemIds\":  [\"{{ $json.id }}\"]}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        928
+      ],
+      "id": "e063b6fd-a3f1-4faa-a28a-c3f9d81cd38d",
+      "name": "Publish Item(s)5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0619871f-01bc-4e8e-9f00-438d05ab2c16",
+              "leftValue": "={{ $json.isDraft }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        256
+      ],
+      "id": "fcc768fb-cf3a-42ec-9217-bd5009a55ee7",
+      "name": "If6"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"success\": true,\n  \"id\": \" {{ $('If6').item.json.id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1088,
+        272
+      ],
+      "id": "d3ae1340-e1d9-4727-830e-a71b0bfc535a",
+      "name": "Unpublish Result3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "02d58b08-fd00-4938-9acf-2c2a60b0112c",
+              "leftValue": "={{ $json.skuLower }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2192,
+        656
+      ],
+      "id": "63efb8fd-73a0-4c44-bce2-5bad4737057d",
+      "name": "If18"
+    },
+    {
+      "parameters": {
+        "functionCode": "const s=this.getWorkflowStaticData('global');\nconst lastSync=s.lastSync||'2020-08-07T00:00:00.000Z';\nreturn [{json:{lastSync}}];"
+      },
+      "name": "Get Last Sync2",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        -2448,
+        1664
+      ],
+      "id": "32e7ba0e-9d0d-4634-80a4-9c6c8ce95a5c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://auth.plytix.com/auth/api/get-token",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"api_key\": \"SCZ2A6U064G0MQYRQZLD\", \"api_password\": \"ON-tT&HKBKTuZPByszkfor9NUD.q%d4RIrtKGyQZ\" }",
+        "options": {}
+      },
+      "name": "Obtain Plytix Token2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2208,
+        1664
+      ],
+      "id": "21d3f081-18a3-4c88-a1fa-e461531a847a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const t=$node['Obtain Plytix Token2'].json;\nconst accessToken=t?.access_token||t?.data?.[0]?.access_token;\nconst lastSync=$node['Get Last Sync2'].json.lastSync;\nreturn [{json:{access_token:accessToken,lastSync}}];"
+      },
+      "name": "Merge Token + LastSync2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1968,
+        1664
+      ],
+      "id": "eca0c1ff-2453-4d26-b882-3cda0273a146"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pim.plytix.com/api/v1/products/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $node[\"Merge Token + LastSync2\"].json.access_token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filters\": [],\n  \"attributes\": [\"sku\", \"label\", \"status\", \"attributes.visibility\"],\n  \"relationship_filters\": [],\n  \"pagination\": { \"page\": {{ $json.page }}, \"page_size\": {{ $json.page_size }} }\n}\n",
+        "options": {}
+      },
+      "name": "Fetch Plytix Products2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        1632
+      ],
+      "id": "d3196e83-cc13-4634-8336-aca0a648eef8"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "all",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        1648
+      ],
+      "id": "b424c44e-eb8f-436a-99e0-ed4cc75aa79c",
+      "name": "Split Out3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e6500400-1a6a-4506-a52b-6d1b4c57ee87",
+              "name": "skuLower",
+              "value": "={{ ($json.skus?.fieldData?.sku ?? $json.sku ?? \"\")      .toString()      .trim()      .toLowerCase().replace(/-/g, \"\")  }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1248,
+        1648
+      ],
+      "id": "d069f238-14a5-4337-958d-66b417f63979",
+      "name": "Normalization2"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"page\": 1,\n  \"page_size\": 100,\n  \"all\": []\n}",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        1632
+      ],
+      "id": "ce336d23-a877-48fb-9800-1bea18b9b6ca",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Accumulate across loop using workflow static data (node scope)\nconst s = $getWorkflowStaticData('node');\n\n// Gather incoming items (older n8n: $input.all() is SYNC and returns an array)\nconst items = $input.all();\n\n// Find the HTTP response item (supports Full Response or plain JSON)\nfunction pickResponseItem(arr) {\n  for (const it of arr) {\n    const j = it?.json ?? {};\n    if (j?.body?.data || j?.body?.pagination || j?.data || j?.pagination) return j;\n  }\n  // fallback to first item if shape is unknown\n  return arr[0]?.json ?? {};\n}\n\nconst j = pickResponseItem(items);\nconst resp = j.body ?? j;\n\nconst pageNow  = resp.pagination?.page ?? 1;\nconst pageSize = resp.pagination?.page_size ?? 100;\nconst list     = Array.isArray(resp.data) ? resp.data : [];\nconst total    = resp.pagination?.count;\n\n// init accumulator at start\nif (pageNow === 1 || !Array.isArray(s.all)) s.all = [];\n\n// append this page\ns.all = s.all.concat(list);\n\n// determine if there is another page\nconst hasMore  = (total != null)\n  ? (pageNow * pageSize) < total\n  : list.length === pageSize;\n\nconst nextPage = hasMore ? pageNow + 1 : pageNow;\n\n// build output for next hop\nconst out = {\n  page: nextPage,\n  page_size: pageSize,\n  keep_looping: hasMore,\n  fetched_this_page: list.length,\n};\n\n// on final pass, include all items and reset\nif (!hasMore) {\n  out.all = s.all;\n  s.all = []; // clear for next workflow run (remove this line if you want to persist)\n}\n\nreturn [{ json: out }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        1632
+      ],
+      "id": "769882a0-d42a-42a1-8723-835a0d158a59",
+      "name": "Accumulate Plytix Products2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7e4fa3a7-a0e4-4b79-8e51-15a4ead06080",
+              "leftValue": "={{ $json.keep_looping }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        1632
+      ],
+      "id": "3000d94f-6607-44ba-adf2-7e05555444c9",
+      "name": "If4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "15d291f1-79c3-44a8-86d6-34bd9e1633ff",
+              "leftValue": "={{ $json.attributes.visibility === \"TRUE\" || $json.attributes.visibility === \"Public\"}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        1664
+      ],
+      "id": "04242145-1fd2-4b9e-babe-aa0bd42d8c9b",
+      "name": "isPublicAndCompleted?2"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtMinute": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -368,
+        1184
+      ],
+      "id": "e3c735c9-0d9c-40ae-93a1-199c4651719c",
+      "name": "Schedule Trigger3"
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  application: {\n    \"100% Bone Char\": \"6965a9df70e6516b777a2f68\",\n    \"Acidity\": \"6965a9dfc9aac81bf688a2ac\",\n    \"Alkalinity\": \"6965a9dfab43e5edcf58cc0a\",\n    \"Amino acid adsorption\": \"6965a9dff1641f82dd1f959d\",\n    \"Ammonia / Cesium Removal\": \"6965a9dfafe87c68ebe0a150\",\n    \"Ammonia Reduction\": \"6965a9dfbf3c1e8689cd578b\",\n    \"Anion - Chloride Form\": \"6965a9df138797020992a537\",\n    \"Anion - Hydroxide Form\": \"6965a9dfc0881309fbb5f019\",\n    \"Anion - Type I Hydroxide Form\": \"6965a9df346f7a4ae8d229e5\",\n    \"Anion Component in Mixed Beds\": \"6965a9df67ea38ca3c248d8c\",\n    \"Antimony Reduction\": \"6965a9df0feced23b966b756\",\n    \"Aquarium\": \"6965a9df64916c2a4f070118\",\n    \"Arsenic Reduction\": \"6965a9e088dddf5c535b21ff\",\n    \"Arsenic Removal\": \"6965a9e06fc7bec4ba27df59\",\n    \"As\": \"6965a9e06d682cc5fd68c333\",\n    \"Bacteria & Algae Control\": \"6965a9e085989ddda8742b88\",\n    \"Biodiesel\": \"6965a9e02fad5cf00e930d11\",\n    \"Boron Reduction - Brine\": \"6965a9e065ab7ca64bb30cc3\",\n    \"Boron Reduction - Potable Water\": \"6965a9e05d617f8d7a4ebec4\",\n    \"Boron Reduction - Ultrapure Water\": \"6965a9e0de86372bb6139bdb\",\n    \"Brine Silica Removal\": \"6965a9e019eaaae79c50a8bd\",\n    \"Brine Softening\": \"6965a9e1471441bac53d1970\",\n    \"Bulk Ion Reduction\": \"6965a9e13056967b58dc8840\",\n    \"Cartridge Applications\": \"6965a9e1a2e738a3fb424c7a\",\n    \"Cartridge Applications (Color-Indicating)\": \"6965a9e1138797020992a59a\",\n    \"Catalyst Applications\": \"6965a9e185989ddda8742bcb\",\n    \"Cation - Hydrogen Form\": \"6965a9e1332ba78188f7091d\",\n    \"Cation - Softening (Industrial Applications)\": \"6965a9e127754703a1c3df74\",\n    \"Cation Component in Mixed Beds\": \"6965a9e1c8312b26cae1005a\",\n    \"Cation Conductivity\": \"6965a9e1c56771f8e2207dfa\",\n    \"Cesium Reduction\": \"6965a9e1a63ddf81ca408186\",\n    \"Chemical Processing\": \"6965a9e1e1c29f9d944ffb80\",\n    \"Chemical Purification\": \"6965a9e2d3797dbb52511109\",\n    \"Chloramine Reduction\": \"6965a9e22ae3edaa10e1df5c\",\n    \"Chloramine and Hydrogen Sulfide Removal\": \"6965a9e24a841e44b2f3f5c6\",\n    \"Chloride Reduction\": \"6965a9e22ae3edaa10e1df8c\",\n    \"Chlorine and Heavy Metals removal with Bacteria and Algae Control\": \"6965a9e207d9e2805ce93c12\",\n    \"Chlorine and Organics Removal\": \"6965a9e23d12f2682d80c7c0\",\n    \"Chromate Reduction\": \"6965a9e29df8232c54824e34\",\n    \"Chromatographic Separations\": \"6965a9e224f43fe6e59fcad8\",\n    \"Chrome Selective\": \"6965a9e2b0e22b4a44c245c7\",\n    \"Citrous terpenes adsorption\": \"6965a9e28bd7b0bb8698e3ce\",\n    \"ClO₃)\": \"6965a9e3168fa1377c458e0c\",\n    \"ClO₄\": \"6965a9e3d3797dbb5251113a\",\n    \"Co\": \"6965a9e3b15a9571d7cde9c4\",\n    \"Color Changing DI\": \"6965a9e3e2228353aa6677c9\",\n    \"Color Changing DI High Purity Media\": \"6965a9e3615ee237bc4b7295\",\n    \"Color Correction\": \"6965a9e385989ddda8742c1a\",\n    \"Color-Indicating Mixed Beds\": \"6965a9e35e97c07bfa7a5c05\",\n    \"Condensate Polishing\": \"6965a9e3466f6327173020fa\",\n    \"Copper Reduction - Trichrome Baths\": \"6965a9e3da2b4cb17fbc7655\",\n    \"Cr\": \"6965a9e367ea38ca3c248ded\",\n    \"Dealkalizer\": \"6965a9e3ce0d3678e1c1f04f\",\n    \"Dechlorination\": \"6965a9e4346f7a4ae8d22abc\",\n    \"Demineralization\": \"6965a9e4cfc0f9a2dc61f121\",\n    \"Demineralization / DI\": \"6965a9e4560d27e3cb03e214\",\n    \"Demineralization of Organic-Laden Water\": \"6965a9e48d76a157920b1e4b\",\n    \"Desalination\": \"6965a9e4b2e5d2935804f7bc\",\n    \"Drinking Water Purification\": \"6965a9e473bad871dac73704\",\n    \"Electric Discharge Machining (EDM)\": \"6965a9e4dac4488587929188\",\n    \"Electrocoating\": \"6965a9e4ab43e5edcf58cc86\",\n    \"Electrodialysis\": \"6965a9e4e2228353aa66782d\",\n    \"Electrodionization (EDI)\": \"6965a9e4544fd9fffd8373fb\",\n    \"Electroplating\": \"6965a9e55e97c07bfa7a5c56\",\n    \"Ethanol Refining\": \"6965a9e5b697cf902da92dd5\",\n    \"F\": \"6965a9e5d9fb7c70048b3d2b\",\n    \"Ferrous Iron Reduction\": \"6965a9e5c9ccac4e55925ee5\",\n    \"Fluoride Reduction\": \"6965a9e5fd43cd5de5849b48\",\n    \"Fluoride Removal\": \"6965a9e57efd8e91f2792441\",\n    \"Fluoride and Heavy Metals Removal with Taste and Odor Correction\": \"6965a9e5f8a61a3a7ebf3e00\",\n    \"General Purpose Taste\": \"6965a9e65a6213e581a5d023\",\n    \"Generic Mixed Bed\": \"6965a9e603b6cf5bbe2f3b58\",\n    \"Hardness Removal\": \"6965a9e64a841e44b2f3f65c\",\n    \"Heavy Metals\": \"6965a9e61afe3cffcc0e447c\",\n    \"Heavy Metals Reduction\": \"6965a9e64871ce480ec4da7a\",\n    \"Heavy Metals Removal (Waste Water)\": \"6965a9e6c7f6e0e85e36bde2\",\n    \"High Capacity Media\": \"6965a9e6297ad1b99bc3bdd3\",\n    \"High Capacity Twin Bed Deionzier\": \"6965a9e6acac437e4e92c3c2\",\n    \"High Flow POE\": \"6965a9e782eb5ad459033aad\",\n    \"High Purity / Low Odor Mixed Bed\": \"6965a9e70ccf2c843585c78e\",\n    \"High Purity Applications\": \"6965a9e7e329492bd83233bd\",\n    \"High Purity DI Water\": \"6965a9e788dddf5c535b22a5\",\n    \"High Purity Mixed Bed Deionizer\": \"6965a9e741afc2b2277dd04c\",\n    \"High Purity Mixed Bed Deionizer Semiconductor Grade\": \"6965a9e7c45ca933f8423161\",\n    \"High TDS Softening\": \"6965a9e7b8658cce99ab9fc9\",\n    \"High Temperature Applications\": \"6965a9e75fddb0d5c493af3f\",\n    \"High flow rate polishing - Residential\": \"6965a9e72218bcc8b12d89b7\",\n    \"Humidification\": \"6965a9e808fe8c27c8697851\",\n    \"Hydrogen Sulfide Reduction\": \"6965a9e8e54999910fafa30b\",\n    \"Hydrogen Sulfide and Iron removal\": \"6965a9e8fd2abce35d3357eb\",\n    \"In-Place Regeneration\": \"6965a9e8de86372bb6139d33\",\n    \"Industrial Demineralization\": \"6965a9e87b4161cc8864dee5\",\n    \"Iodate Reduction\": \"6965a9e85e97c07bfa7a5cbe\",\n    \"Iodide Reduction\": \"6965a9e8560d27e3cb03e300\",\n    \"Iron Reduction\": \"6965a9e8256ccd4369c35551\",\n    \"Iron Removal\": \"6965a9e87b4161cc8864df15\",\n    \"Juice Debittering\": \"6965a9e863d572310166fb79\",\n    \"Lead Reduction\": \"6965a9e8f39b4849c5e8acc6\",\n    \"Mercury Reduction\": \"6965a9e860a976e78ce4bfb4\",\n    \"Mercury Selective\": \"6965a9e9b0e22b4a44c246be\",\n    \"Metal Reduction\": \"6965a9e982eb5ad459033ae3\",\n    \"Mining Applications\": \"6965a9e99f819e6a026c8f9f\",\n    \"Mixed Bed Layer\": \"6965a9e9d2ee0c2f8aebec42\",\n    \"Molasses Desugarization\": \"6965a9e98eebd2a53bb516ed\",\n    \"Molybdate Reduction\": \"6965a9e9c3031fd73f7a0e53\",\n    \"Municipal Drinking Water\": \"6965a9e9097ad6acb2cfc663\",\n    \"Nitrate Reduction\": \"6965a9e99546a411c621586e\",\n    \"Nitrate Removal\": \"6965a9e939fa8c1bf3dd64c8\",\n    \"Non-ionic polymeric adsorbent\": \"6965a9e93450bd45c0fab4bd\",\n    \"Odor Correction\": \"6965a9e9c3ad0d6df41f2e00\",\n    \"Odor and Chlorine Removal\": \"6965a9ea413d29d5c9d537a5\",\n    \"Odor and Chlorine Removal with Chloramine reduction Bacteria & Algae Control\": \"6965a9ea5c20740e281f3d3b\",\n    \"Odor and Chlorine Removal with Hydrogen Sulfide and Iron reduction\": \"6965a9eab697cf902da92e96\",\n    \"Odor and Chlorine Removal with Scale and Corrosion Inhibitor\": \"6965a9ea338b6bf6387e894b\",\n    \"Odor and Chlorine Removal with pH Neutralization\": \"6965a9eab2e5d2935804f88d\",\n    \"Organics / Tannin\": \"6965a9ea9df8232c54824efa\",\n    \"Organics Reduction\": \"6965a9ead6c7f42396a67cd1\",\n    \"Oxygen Removal\": \"6965a9ea8bd7b0bb8698e4b3\",\n    \"PFAS Reduction\": \"6965a9ea9546a411c62158a9\",\n    \"Packed Bed Demineralizers\": \"6965a9ea3e77e7bc03e21f80\",\n    \"Partial Alkalinity Reduction\": \"6965a9ea332ba78188f709aa\",\n    \"Partial Softening\": \"6965a9ea28ef8ad43ab3f418\",\n    \"Perchlorate Reduction\": \"6965a9eb452d8a92f6cae04e\",\n    \"Perchlorate Selective\": \"6965a9eb64139e5cf040e4c1\",\n    \"Peroxide Destruction\": \"6965a9eb9265bfde9ea254d5\",\n    \"Pertechnetate Reduction\": \"6965a9eb65c1245522438b2d\",\n    \"Pharmaceutical\": \"6965a9eb04792ba2b08a4fd0\",\n    \"Phosphorous Reduction\": \"6965a9eb3d73a94539cb86ed\",\n    \"Polishing - High Flow Rate\": \"6965a9eb2728811546e4d231\",\n    \"Polyphenol adsorption\": \"6965a9eb332ba78188f709d9\",\n    \"Portable Exchange Deionization (PEDI)\": \"6965a9eb85989ddda8742d70\",\n    \"Portable Exchange Deionization (PEDI) - Low TOC\": \"6965a9eb650e50533ff05bd9\",\n    \"Pour-Through Pitcher\": \"6965a9ebafe87c68ebe0a263\",\n    \"Power Generation\": \"6965a9ec3d73a94539cb8731\",\n    \"Precious Metal Recovery\": \"6965a9ec9cec2c09ad7b9482\",\n    \"Precious Metals Removal\": \"6965a9ecb697cf902da92ed6\",\n    \"Premium Taste\": \"6965a9ecf065fd6e07082527\",\n    \"Radium Reduction\": \"6965a9ece085da5530753536\",\n    \"Radwaste Demineralization\": \"6965a9eca0724b30ae705d5a\",\n    \"Radwaste Reduction\": \"6965a9ecc09e49ef2c7b5774\",\n    \"Residential Softening\": \"6965a9ec19eaaae79c50aac3\",\n    \"Scale Prevention\": \"6965a9ec60a976e78ce4c03c\",\n    \"Scale Reduction\": \"6965a9ec0816bc98c0e56f8d\",\n    \"Se\": \"6965a9ec28ef8ad43ab3f44c\",\n    \"Sediment\": \"6965a9ec2f1de6646b05d70b\",\n    \"Semiconductor\": \"6965a9edee76dc40c14f3eac\",\n    \"Silica Reduction\": \"6965a9ed24f43fe6e59fcbbe\",\n    \"Silver/Gold Selective\": \"6965a9ed305312aa081e0ee6\",\n    \"Single Use Applications\": \"6965a9ed4bea61145f6327bd\",\n    \"Single Use Condensate Polishing\": \"6965a9ed28ef8ad43ab3f483\",\n    \"Sodium Reduction\": \"6965a9ed0f40ec1b7bfceb7f\",\n    \"Softening - Commercial\": \"6965a9edfd2abce35d33586e\",\n    \"Softening - High Flow Rate\": \"6965a9ed8eebd2a53bb5173c\",\n    \"Softening - High Temperature\": \"6965a9ed20a893f7223442ae\",\n    \"Softening - Industrial\": \"6965a9ede07d4ac3a981961b\",\n    \"Softening - Municipal\": \"6965a9ee097ad6acb2cfc708\",\n    \"Softening - Residential\": \"6965a9eea0724b30ae705dac\",\n    \"Softening - Sugar Syrups\": \"6965a9ee1afe3cffcc0e4696\",\n    \"Solution Mining\": \"6965a9eef065fd6e07082582\",\n    \"Solvents / Organics Removal\": \"6965a9eeb0e22b4a44c2472e\",\n    \"Sorbitol Removal\": \"6965a9ee7839d14a2c4c7f44\",\n    \"Special Purpose Use\": \"6965a9ee6d682cc5fd68c4a4\",\n    \"Spot-free rinse\": \"6965a9eee7eca2788e342016\",\n    \"Steam Irons\": \"6965a9eed6c7f42396a67d92\",\n    \"Sucrose Acid Neutralization\": \"6965a9ee19eaaae79c50ab2d\",\n    \"Sucrose Inversion\": \"6965a9ee5fddb0d5c493b0ad\",\n    \"Sugar\": \"6965a9ef65efcacd8447c566\",\n    \"Sugar Decationization\": \"6965a9ef2493af2dfb6b1044\",\n    \"Sugar Decolorization and De-ashing\": \"6965a9ef286bfd0e787e071f\",\n    \"Sulfate Reduction\": \"6965a9ef0285aeb577fb33de\",\n    \"Surfactants removal\": \"6965a9efeb556ae63faaf6f0\",\n    \"Taste\": \"6965a9ef959eae6a620a799d\",\n    \"Taste Correction\": \"6965a9efb4ff7c2b6226b83c\",\n    \"Taste and Odor Reduction\": \"6965a9ef89b135efc4de3b07\",\n    \"Trace Contaminants (U\": \"6965a9ef6bba981455b743f4\",\n    \"Twin Bed Deionizer\": \"6965a9ef5f7716f5f9c7724a\",\n    \"UPW System Polishing\": \"6965a9ef1ab7a6b95c451d00\",\n    \"Ultra High Purity / Low TOC Mixed Bed Deionizer\": \"6965a9f0e54999910fafa422\",\n    \"Ultrapure Water\": \"6965a9f0bf3c1e8689cd5987\",\n    \"Ultrapure Water Production (UPW)\": \"6965a9f0d71ee1bc499f21b3\",\n    \"Uranium / Chromate Reduction\": \"6965a9f0f19472647782ced0\",\n    \"Uranium Reduction (Industrial)\": \"6965a9f0471441bac53d1b46\",\n    \"Uranium Reduction (Residential)\": \"6965a9f09265bfde9ea25544\",\n    \"Vanadium Reduction\": \"6965a9f065ab7ca64bb30e9f\",\n    \"Volatile Organic Compounds (VOCs)\": \"6965a9f0ce0d3678e1c1f149\",\n    \"Water for Beverages\": \"6965a9f07e26e1971b1efeda\",\n    \"Water for Dialysis\": \"6965a9f05f7716f5f9c77297\",\n    \"Window Washing\": \"6965a9f1de8736b9993769bb\",\n    \"pH Correction of Acidic Waters\": \"6965a9f106cb9a1d30917acb\",\n    \"pH Neutralization\": \"6965a9f1a3726dddada68104\"\n  },\n  contaminants: {\n  \"Alkalinity\": \"69376e238a74b938dea2d2b9\",\n  \"Aluminum\": \"69376e2afb3e9dc8e4a86259\",\n  \"Americium\": \"69376e26276d22bcd31c8bc0\",\n  \"Amines\": \"69376e28a331d72d1be88232\",\n  \"Ammonia\": \"69376e288e19d49f062c2a95\",\n  \"Arsenic\": \"69376e27659f5ec060854568\",\n  \"Bacteria Prevention\": \"69376e21cf35131aab7b0b1c\",\n  \"Bacteria; Endotoxins; Ions\": \"69376e2443e1303fe67bc741\",\n  \"Bacteria; Endotoxins; Ions; TOC\": \"69376e24cf35131aab7b0bf3\",\n  \"Bacteria; Ions\": \"69376e2883d4eff0437a0efc\",\n  \"Bacteria; Ions; TOC\": \"69376e27f219303b3b7f1441\",\n  \"Barium\": \"69376e25baff6fe209c51a94\",\n  \"Bicarbonate\": \"69376e25f20b580b59a19373\",\n  \"Borate\": \"69376e2733ba1856f8dfb715\",\n  \"Boron\": \"69376e25ce4f9521cec5b8b3\",\n  \"Bromine\": \"69376e225b9dcd92daf0126c\",\n  \"Cadmium\": \"69376e275e8bead379b940bb\",\n  \"Calcium\": \"69376e21d2988332f0abc2d5\",\n  \"Carbon Dioxide\": \"69376e29f9da66277b6d1dc4\",\n  \"Carbonic Acid\": \"69376e2227ec87ced80c31e7\",\n  \"Cesium\": \"69376e215ff5007fe29516a9\",\n  \"Chloramine\": \"69376e22e5ef9e183daf16cc\",\n  \"Chlorate\": \"69376e28f6fead80ffc51147\",\n  \"Chloride\": \"69376e21aefad16b05836c12\",\n  \"Chlorine\": \"69376e22df26dee8931057f5\",\n  \"Chloroplatinate\": \"69376e287b2bd8c4da009d28\",\n  \"Chromate\": \"69376e29df26dee8931058c1\",\n  \"Cobalt\": \"69376e224a820d00d54b092c\",\n  \"Copper\": \"69376e2561facd9b5b6f70eb\",\n  \"Copper Oxides\": \"69376e2ad74a012187c04cf8\",\n  \"Dissolved Solids\": \"69376e28380456776d15f478\",\n  \"Ferric\": \"69376e273f7d9d07791a3347\",\n  \"Ferrous Iron\": \"69376e2488d8311deb8ab43e\",\n  \"Fluoride\": \"69376e298349bd15662b7992\",\n  \"Free Mineral Acidity\": \"69376e2a2c9cd62933900d5f\",\n  \"Gold\": \"69376e2289e9fa41ed84ff72\",\n  \"Heavy Metals\": \"69376e2547961348b58f28b3\",\n  \"Hydrogen Sulfide\": \"69376e22e87655920d5073f9\",\n  \"Iodate\": \"69376e22f1a5b2ea666aabe3\",\n  \"Iodide\": \"69376e253be78afb7384ee08\",\n  \"Ions\": \"69376e22361f02de334065d0\",\n  \"Iridium\": \"69376e2620d53aa263109a57\",\n  \"Iron\": \"69376e2940146886b23f733e\",\n  \"Iron Oxides\": \"69376e23a4f345d691c6cb4f\",\n  \"Lead\": \"69376e26fe66cf13478aafa5\",\n  \"Magnesium\": \"69376e26ae3d5800c40bec49\",\n  \"Manganese\": \"69376e2330d6c40810fd7e8a\",\n  \"Mercury\": \"69376e2a14adc538033fef51\",\n  \"Metals\": \"69376e2489984679f5dcd141\",\n  \"Molybdate\": \"69376e22edeb7cd1df68b4ac\",\n  \"Molybdenum\": \"69376e247578d9112cef832c\",\n  \"Nickel\": \"69376e2426cd79b33b7b1034\",\n  \"Niobium\": \"69376e2a369f3af316d5d1c7\",\n  \"Nitrate\": \"69376e28d85e929a2ff2bb42\",\n  \"Organic Contamination\": \"69376e2444056cb686ac2bcf\",\n  \"Organics\": \"69376e2a85ef0b558c943a96\",\n  \"Osmium\": \"69376e2378d6dcc84fde59f8\",\n  \"Other Anionic Emerging Contaminants\": \"69376e278e7a1451bce31109\",\n  \"Oxygen\": \"69376e2706e5996da30ca806\",\n  \"PFAS\": \"69376e2290303d7e5665f68f\",\n  \"PFDA\": \"69376e296348cbde859f1474\",\n  \"PFHpA\": \"69376e2533ba1856f8dfb6b3\",\n  \"PFHxS\": \"69376e25fb3e9dc8e4a861c3\",\n  \"PFNA\": \"69376e2344056cb686ac2b30\",\n  \"PFOA\": \"69376e2899d0895dc8e88cd2\",\n  \"PFOS\": \"69376e2592c2d0497ce028a0\",\n  \"Palladium\": \"69376e2ac01cb71a9d9a299a\",\n  \"Perchlorate\": \"69376e24f7b3919543d36b2e\",\n  \"Pertechnetate\": \"69376e252dbecfa435d05848\",\n  \"Phosphorous\": \"69376e22dd157e7eea2afe11\",\n  \"Platinum\": \"69376e28017ce230c2a7525a\",\n  \"Potassium\": \"69376e248a04c03ea12557af\",\n  \"Radium\": \"69376e2490303d7e5665f6ec\",\n  \"Rhodium\": \"69376e295cfb6441681e7b68\",\n  \"Rust\": \"69376e2362b1049cb31a4406\",\n  \"Ruthenium\": \"69376e29d4f4f78a4ce981ba\",\n  \"Scale\": \"69376e27d0eb2f8f0bb2618a\",\n  \"Selenate\": \"69376e2734e807381d1ee253\",\n  \"Selenium\": \"69376e26af863a21bcfa9a4b\",\n  \"Silica\": \"69376e241f2610d71ee5de04\",\n  \"Silicon\": \"69376e25f860b63680e80ea0\",\n  \"Silver\": \"69376e28344bc231042f48fe\",\n  \"Sodium\": \"69376e27b8f7231ba430ec1c\",\n  \"Strontium\": \"69376e2a47961348b58f2966\",\n  \"Sulfate\": \"69376e29fe60dbfbef17e38d\",\n  \"Sulfur\": \"69376e2920d53aa263109b51\",\n  \"Tannins\": \"69376e21b293d37045861626\",\n  \"Technitium (Pertechnetate)\": \"69376e2339394cd3969f895e\",\n  \"Trace Inorganics\": \"69376e26cf35131aab7b0c3e\",\n  \"Tungstate\": \"69376e27f174150128f8a25f\",\n  \"Tungsten\": \"69376e273f5dd05e2c45e37c\",\n  \"Uranium\": \"69376e2873aa2845bdfb29f8\",\n  \"Uranium Oxide\": \"69376e24b293d370458616ae\",\n  \"Vanadium\": \"69376e21a841d60e4fe5932e\",\n  \"Zinc\": \"69376e268a74b938dea2d347\",\n  \"Iron Removal\": \"6965a9e87b4161cc8864df15\",\n  \"Juice Debittering\": \"6965a9e863d572310166fb79\",\n  \"Lead Reduction\": \"6965a9e8f39b4849c5e8acc6\",\n  \"Mercury Reduction\": \"6965a9e860a976e78ce4bfb4\",\n  \"Mercury Selective\": \"6965a9e9b0e22b4a44c246be\",\n  \"Metal Reduction\": \"6965a9e982eb5ad459033ae3\",\n  \"Mining Applications\": \"6965a9e99f819e6a026c8f9f\",\n  \"Mixed Bed Layer\": \"6965a9e9d2ee0c2f8aebec42\",\n  \"Molasses Desugarization\": \"6965a9e98eebd2a53bb516ed\",\n  \"Molybdate Reduction\": \"6965a9e9c3031fd73f7a0e53\",\n  \"Municipal Drinking Water\": \"6965a9e9097ad6acb2cfc663\",\n  \"Nitrate Reduction\": \"6965a9e99546a411c621586e\",\n  \"Nitrate Removal\": \"6965a9e939fa8c1bf3dd64c8\",\n  \"Non-ionic polymeric adsorbent\": \"6965a9e93450bd45c0fab4bd\",\n  \"Odor Correction\": \"6965a9e9c3ad0d6df41f2e00\",\n  \"Odor and Chlorine Removal\": \"6965a9ea413d29d5c9d537a5\",\n  \"Odor and Chlorine Removal with Chloramine reduction Bacteria & Algae Control\": \"6965a9ea5c20740e281f3d3b\",\n  \"Odor and Chlorine Removal with Hydrogen Sulfide and Iron reduction\": \"6965a9eab697cf902da92e96\",\n  \"Odor and Chlorine Removal with Scale and Corrosion Inhibitor\": \"6965a9ea338b6bf6387e894b\",\n  \"Odor and Chlorine Removal with pH Neutralization\": \"6965a9eab2e5d2935804f88d\",\n  \"Organics / Tannin\": \"6965a9ea9df8232c54824efa\",\n  \"Organics Reduction\": \"6965a9ead6c7f42396a67cd1\",\n  \"Oxygen Removal\": \"6965a9ea8bd7b0bb8698e4b3\",\n  \"PFAS Reduction\": \"6965a9ea9546a411c62158a9\",\n  \"Packed Bed Demineralizers\": \"6965a9ea3e77e7bc03e21f80\",\n  \"Partial Alkalinity Reduction\": \"6965a9ea332ba78188f709aa\",\n  \"Partial Softening\": \"6965a9ea28ef8ad43ab3f418\",\n  \"Perchlorate Reduction\": \"6965a9eb452d8a92f6cae04e\",\n  \"Perchlorate Selective\": \"6965a9eb64139e5cf040e4c1\",\n  \"Peroxide Destruction\": \"6965a9eb9265bfde9ea254d5\",\n  \"Pertechnetate Reduction\": \"6965a9eb65c1245522438b2d\",\n  \"Pharmaceutical\": \"6965a9eb04792ba2b08a4fd0\",\n  \"Phosphorous Reduction\": \"6965a9eb3d73a94539cb86ed\",\n  \"Polishing - High Flow Rate\": \"6965a9eb2728811546e4d231\",\n  \"Polyphenol adsorption\": \"6965a9eb332ba78188f709d9\",\n  \"Portable Exchange Deionization (PEDI)\": \"6965a9eb85989ddda8742d70\",\n  \"Portable Exchange Deionization (PEDI) - Low TOC\": \"6965a9eb650e50533ff05bd9\",\n  \"Pour-Through Pitcher\": \"6965a9ebafe87c68ebe0a263\",\n  \"Power Generation\": \"6965a9ec3d73a94539cb8731\",\n  \"Precious Metal Recovery\": \"6965a9ec9cec2c09ad7b9482\",\n  \"Precious Metals Removal\": \"6965a9ecb697cf902da92ed6\",\n  \"Premium Taste\": \"6965a9ecf065fd6e07082527\",\n  \"Radium Reduction\": \"6965a9ece085da5530753536\",\n  \"Radwaste Demineralization\": \"6965a9eca0724b30ae705d5a\",\n  \"Radwaste Reduction\": \"6965a9ecc09e49ef2c7b5774\",\n  \"Residential Softening\": \"6965a9ec19eaaae79c50aac3\",\n  \"Scale Prevention\": \"6965a9ec60a976e78ce4c03c\",\n  \"Scale Reduction\": \"6965a9ec0816bc98c0e56f8d\",\n  \"Se\": \"6965a9ec28ef8ad43ab3f44c\",\n  \"Sediment\": \"6965a9ec2f1de6646b05d70b\",\n  \"Semiconductor\": \"6965a9edee76dc40c14f3eac\",\n  \"Silica Reduction\": \"6965a9ed24f43fe6e59fcbbe\",\n  \"Silver/Gold Selective\": \"6965a9ed305312aa081e0ee6\",\n  \"Single Use Applications\": \"6965a9ed4bea61145f6327bd\",\n  \"Single Use Condensate Polishing\": \"6965a9ed28ef8ad43ab3f483\",\n  \"Sodium Reduction\": \"6965a9ed0f40ec1b7bfceb7f\",\n  \"Softening - Commercial\": \"6965a9edfd2abce35d33586e\",\n  \"Softening - High Flow Rate\": \"6965a9ed8eebd2a53bb5173c\",\n  \"Softening - High Temperature\": \"6965a9ed20a893f7223442ae\",\n  \"Softening - Industrial\": \"6965a9ede07d4ac3a981961b\",\n  \"Softening - Municipal\": \"6965a9ee097ad6acb2cfc708\",\n  \"Softening - Residential\": \"6965a9eea0724b30ae705dac\",\n  \"Softening - Sugar Syrups\": \"6965a9ee1afe3cffcc0e4696\",\n  \"Solution Mining\": \"6965a9eef065fd6e07082582\",\n  \"Solvents / Organics Removal\": \"6965a9eeb0e22b4a44c2472e\",\n  \"Sorbitol Removal\": \"6965a9ee7839d14a2c4c7f44\",\n  \"Special Purpose Use\": \"6965a9ee6d682cc5fd68c4a4\",\n  \"Spot-free rinse\": \"6965a9eee7eca2788e342016\",\n  \"Steam Irons\": \"6965a9eed6c7f42396a67d92\",\n  \"Sucrose Acid Neutralization\": \"6965a9ee19eaaae79c50ab2d\",\n  \"Sucrose Inversion\": \"6965a9ee5fddb0d5c493b0ad\",\n  \"Sugar\": \"6965a9ef65efcacd8447c566\",\n  \"Sugar Decationization\": \"6965a9ef2493af2dfb6b1044\",\n  \"Sugar Decolorization and De-ashing\": \"6965a9ef286bfd0e787e071f\",\n  \"Sulfate Reduction\": \"6965a9ef0285aeb577fb33de\",\n  \"Surfactants removal\": \"6965a9efeb556ae63faaf6f0\",\n  \"Taste\": \"6965a9ef959eae6a620a799d\",\n  \"Taste Correction\": \"6965a9efb4ff7c2b6226b83c\",\n  \"Taste and Odor Reduction\": \"6965a9ef89b135efc4de3b07\",\n  \"Trace Contaminants (U\": \"6965a9ef6bba981455b743f4\",\n  \"Twin Bed Deionizer\": \"6965a9ef5f7716f5f9c7724a\",\n  \"UPW System Polishing\": \"6965a9ef1ab7a6b95c451d00\",\n  \"Ultra High Purity / Low TOC Mixed Bed Deionizer\": \"6965a9f0e54999910fafa422\",\n  \"Ultrapure Water\": \"6965a9f0bf3c1e8689cd5987\",\n  \"Ultrapure Water Production (UPW)\": \"6965a9f0d71ee1bc499f21b3\",\n  \"Uranium / Chromate Reduction\": \"6965a9f0f19472647782ced0\",\n  \"Uranium Reduction (Industrial)\": \"6965a9f0471441bac53d1b46\",\n  \"Uranium Reduction (Residential)\": \"6965a9f09265bfde9ea25544\",\n  \"Vanadium Reduction\": \"6965a9f065ab7ca64bb30e9f\",\n  \"Volatile Organic Compounds (VOCs)\": \"6965a9f0ce0d3678e1c1f149\",\n  \"Water for Beverages\": \"6965a9f07e26e1971b1efeda\",\n  \"Water for Dialysis\": \"6965a9f05f7716f5f9c77297\",\n  \"Window Washing\": \"6965a9f1de8736b9993769bb\",\n  \"pH Correction of Acidic Waters\": \"6965a9f106cb9a1d30917acb\",\n  \"pH Neutralization\": \"6965a9f1a3726dddada68104\"\n}\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2720,
+        1648
+      ],
+      "id": "74cfa65c-908f-4185-b4ff-5faa02029c76",
+      "name": "Application and Contaminant5"
+    },
+    {
+      "parameters": {
+        "content": "# Carbon\n",
+        "height": 240,
+        "width": 608
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3184,
+        1584
+      ],
+      "id": "df4199cf-f4ee-4c83-bbf8-baced87a02f6",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "siteId": "68636d14c78b5c674a185ab8",
+        "collectionId": "68be6ba45409cc9992801ad0",
+        "itemId": "={{ $json.webflowCMSId }}",
+        "live": true,
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "name",
+              "fieldValue": "={{ $json.required.name }}"
+            },
+            {
+              "fieldId": "slug",
+              "fieldValue": "={{ $json.required.slug }}"
+            },
+            {
+              "fieldId": "main-image",
+              "fieldValue": "={{ $json.clearPayload?.sku?.['main-image'] !== undefined     ? {}     : ($json.setPayload?.sku?.['main-image'] || undefined) }}"
+            },
+            {
+              "fieldId": "more-images",
+              "fieldValue": "={{ $json.setPayload.sku['more-images'] }}"
+            },
+            {
+              "fieldId": "sibling-variants",
+              "fieldValue": "={{ $json.siblings.byCmsId }}"
+            },
+            {
+              "fieldId": "variants",
+              "fieldValue": "={{ $json.setPayload.product.variants }}"
+            },
+            {
+              "fieldId": "variation-name",
+              "fieldValue": "={{ $json.setPayload.sku['variation-name'] }}"
+            },
+            {
+              "fieldId": "50-mesh-300-mm",
+              "fieldValue": "={{ $json.setPayload.product['50-mesh-300-mm'] }}"
+            },
+            {
+              "fieldId": "primary-applications",
+              "fieldValue": "={{ $json.setPayload.product['primary-applications'] }}"
+            },
+            {
+              "fieldId": "media-color",
+              "fieldValue": "={{ $json.setPayload.product['media-color'] }}"
+            },
+            {
+              "fieldId": "media-category",
+              "fieldValue": "={{ $json.setPayload.product['media-category'] }}"
+            },
+            {
+              "fieldId": "media-structure",
+              "fieldValue": "={{ $json.setPayload.product['media-structure'] }}"
+            },
+            {
+              "fieldId": "media-sub-category",
+              "fieldValue": "={{ $json.setPayload.product['media-sub-category'] }}"
+            },
+            {
+              "fieldId": "mesh-size",
+              "fieldValue": "={{ $json.setPayload.product['mesh-size'] }}"
+            },
+            {
+              "fieldId": "moisture-retention",
+              "fieldValue": "={{ $json.setPayload.product['moisture-retention'] }}"
+            },
+            {
+              "fieldId": "physical-form",
+              "fieldValue": "={{ $json.setPayload.product['physical-form'] }}"
+            },
+            {
+              "fieldId": "sample-price",
+              "fieldValue": "={{ $json.setPayload.product['sample-price'] }}"
+            },
+            {
+              "fieldId": "kosher-certified",
+              "fieldValue": "={{ $json.setPayload.product['kosher-certified'] }}"
+            },
+            {
+              "fieldId": "halal-certified",
+              "fieldValue": "={{ $json.setPayload.product['halal-certified'] }}"
+            },
+            {
+              "fieldId": "operating-temp-f",
+              "fieldValue": "={{ $json.setPayload.product['operating-temp-f'] }}"
+            },
+            {
+              "fieldId": "max-temp-f",
+              "fieldValue": "={{ $json.setPayload.product['max-temp-f'] }}"
+            },
+            {
+              "fieldId": "product-line-2",
+              "fieldValue": "={{ $json.setPayload.product['product-line-2'] }}"
+            },
+            {
+              "fieldId": "shipping-weight",
+              "fieldValue": "={{ $json.setPayload.product['shipping-weight'] }}"
+            },
+            {
+              "fieldId": "extended-description-2",
+              "fieldValue": "={{ $json.setPayload.product['extended-description-2'] }}"
+            },
+            {
+              "fieldId": "short-description-3",
+              "fieldValue": "={{ $json.setPayload.product['short-description-3'] }}"
+            },
+            {
+              "fieldId": "product-data-sheet",
+              "fieldValue": "={{ $json.setPayload.product['product-data-sheet'] }}"
+            },
+            {
+              "fieldId": "technical-data-sheet",
+              "fieldValue": "={{ $json.setPayload.product['technical-data-sheet'] }}"
+            },
+            {
+              "fieldId": "safety-data-sheet",
+              "fieldValue": "={{ $json.setPayload.product['safety-data-sheet'] }}"
+            },
+            {
+              "fieldId": "price",
+              "fieldValue": "={{ $json.setPayload.product['price'] }}"
+            },
+            {
+              "fieldId": "categories",
+              "fieldValue": "={{ $json.setPayload.product['categories'] }}"
+            },
+            {
+              "fieldId": "sample-available",
+              "fieldValue": "={{ $json.setPayload.product['sample-available'] }}"
+            },
+            {
+              "fieldId": "certification-logos",
+              "fieldValue": "={{ $json.setPayload.sku['certification-logos'] }}"
+            },
+            {
+              "fieldId": "acid-wash",
+              "fieldValue": "={{ $json.setPayload.product['acid-washed'] }}"
+            },
+            {
+              "fieldId": "contaminants",
+              "fieldValue": "={{ $json.setPayload.product['contaminants'] }}"
+            },
+            {
+              "fieldId": "parentid-2",
+              "fieldValue": "={{ $json.setPayload.product['plytix-parent-id'] }}"
+            },
+            {
+              "fieldId": "particle-size",
+              "fieldValue": "={{ $json.setPayload.product['particle-size'] }}"
+            },
+            {
+              "fieldId": "reach-registered",
+              "fieldValue": "={{ $json.setPayload.product['reach-registered'] }}"
+            },
+            {
+              "fieldId": "headline",
+              "fieldValue": "={{ $json.setPayload.product['headline'] }}"
+            },
+            {
+              "fieldId": "feature-and-benefits",
+              "fieldValue": "={{ $json.setPayload.product['features-and-benefits'] }}"
+            },
+            {
+              "fieldId": "features-and-benefits-fields",
+              "fieldValue": "={{ $json.setPayload.product['features-and-benefits-field'] }}"
+            },
+            {
+              "fieldId": "id-number",
+              "fieldValue": "={{ $json.parentid ?? $json.plytixId }}"
+            },
+            {
+              "fieldId": "application-field",
+              "fieldValue": "={{ $json.setPayload.product['application-field'] }}"
+            },
+            {
+              "fieldId": "meets-ansi-nsf",
+              "fieldValue": "={{ $json.setPayload.product['meets_ansi__nsf'] }}"
+            },
+            {
+              "fieldId": "product-tooltip-message",
+              "fieldValue": "={{ $json.setPayload.product['product-tooltip-message'] }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.webflow",
+      "typeVersion": 2,
+      "position": [
+        3152,
+        704
+      ],
+      "id": "887c11aa-09b3-4c25-9fc3-6d87f13d78ad",
+      "name": "Update Activated Carbon Items",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "webflowOAuth2Api": {
+          "id": "DLtFjTTCPmkG51NB",
+          "name": "Webflow-Resintech-C"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Application and Contaminant5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalization7": {
+      "main": [
+        [
+          {
+            "node": "isArchived?6",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code16",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge17",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "isArchived?6": {
+      "main": [
+        [
+          {
+            "node": "Merge (Wait for Both)6",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Merge18",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge (Wait for Both)6": {
+      "main": [
+        [
+          {
+            "node": "GET Plytix Product by ID7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Plytix Product by ID7": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Plytix Data to Webflow Data6": {
+      "main": [
+        [
+          {
+            "node": "hasFieldChange Plytix-Webflow6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code15": {
+      "main": [
+        [
+          {
+            "node": "Merge (Wait for Both)6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code16": {
+      "main": [
+        [
+          {
+            "node": "Merge Plytix Data to Webflow Data6",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If10": {
+      "main": [
+        [
+          {
+            "node": "Update Activated Carbon Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "hasFieldChange Plytix-Webflow6": {
+      "main": [
+        [
+          {
+            "node": "If10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields6": {
+      "main": [
+        [
+          {
+            "node": "If18",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Activated Carbon CMS Collection": {
+      "main": [
+        [
+          {
+            "node": "GET Activated Carbon Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Activated Carbon Items": {
+      "main": [
+        [
+          {
+            "node": "Normalization7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge17": {
+      "main": [
+        [
+          {
+            "node": "If6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unpublish Item5": {
+      "main": [
+        [
+          {
+            "node": "Unpublish Result3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge18": {
+      "main": [
+        [
+          {
+            "node": "Publish Item(s)5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Item(s)5": {
+      "main": [
+        [
+          {
+            "node": "Init Activated Carbon CMS Collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If6": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Unpublish Item5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If18": {
+      "main": [
+        [
+          {
+            "node": "Merge Plytix Data to Webflow Data6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Last Sync2": {
+      "main": [
+        [
+          {
+            "node": "Obtain Plytix Token2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtain Plytix Token2": {
+      "main": [
+        [
+          {
+            "node": "Merge Token + LastSync2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Token + LastSync2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Init Activated Carbon CMS Collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Plytix Products2": {
+      "main": [
+        [
+          {
+            "node": "Accumulate Plytix Products2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out3": {
+      "main": [
+        [
+          {
+            "node": "Normalization2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalization2": {
+      "main": [
+        [
+          {
+            "node": "isPublicAndCompleted?2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Fetch Plytix Products2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accumulate Plytix Products2": {
+      "main": [
+        [
+          {
+            "node": "If4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If4": {
+      "main": [
+        [
+          {
+            "node": "Fetch Plytix Products2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Out3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "isPublicAndCompleted?2": {
+      "main": [
+        [
+          {
+            "node": "Code15",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge18",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge17",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Application and Contaminant5": {
+      "main": [
+        [
+          {
+            "node": "Get Last Sync2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "deab985c910700bf249f84cf1dd0d607b3f1829e0c46c1715370085caaa05131"
+  }
+}

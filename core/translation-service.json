@@ -1,0 +1,204 @@
+{
+  "name": "Translation Service (EN to FR)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ],
+      "id": "translation-trigger",
+      "name": "When Called by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Translation Service using MyMemory Free API\n// Input: { text: \"string\" } or { fields: { name: \"text\", description: \"text\" } }\n// Output: Translated text/fields\n\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const input = item.json;\n  \n  // Collect all texts to translate\n  const textsToTranslate = [];\n  const fieldMap = {};\n  \n  if (input.text) {\n    // Single text mode\n    textsToTranslate.push({ key: 'text', value: input.text });\n  } else if (input.fields) {\n    // Multiple fields mode\n    for (const [key, value] of Object.entries(input.fields)) {\n      if (value && typeof value === 'string' && value.trim()) {\n        textsToTranslate.push({ key, value });\n      } else {\n        fieldMap[key] = value; // Keep non-string values as-is\n      }\n    }\n  }\n  \n  results.push({\n    json: {\n      textsToTranslate,\n      fieldMap,\n      originalInput: input\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "id": "prepare-texts",
+      "name": "Prepare Texts"
+    },
+    {
+      "parameters": {
+        "mode": "multiplex"
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "id": "split-texts",
+      "name": "Split Texts",
+      "notesInFlow": true,
+      "notes": "Split textsToTranslate array into individual items"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mymemory.translated.net/get?q={{ encodeURIComponent($json.value) }}&langpair=en|fr",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ],
+      "id": "translate-api",
+      "name": "MyMemory Translate API",
+      "notesInFlow": true,
+      "notes": "Free translation API - 5000 chars/day limit"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "trans-key",
+              "name": "key",
+              "value": "={{ $json.key }}",
+              "type": "string"
+            },
+            {
+              "id": "trans-original",
+              "name": "original",
+              "value": "={{ $json.value }}",
+              "type": "string"
+            },
+            {
+              "id": "trans-translated",
+              "name": "translated",
+              "value": "={{ $json.responseData?.translatedText || $json.value }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        300
+      ],
+      "id": "extract-translation",
+      "name": "Extract Translation"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        300
+      ],
+      "id": "aggregate-results",
+      "name": "Aggregate All Translations"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reconstruct the translated object\nconst items = $input.all();\nconst firstItem = items[0]?.json;\n\nif (!firstItem) {\n  return [{ json: {} }];\n}\n\n// Get all translations\nconst translations = items.map(item => ({\n  key: item.json.key,\n  original: item.json.original,\n  translated: item.json.translated\n}));\n\n// Check if original input was single text or fields\nconst originalInput = firstItem.originalInput || {};\n\nif (originalInput.text) {\n  // Single text mode - return translated text\n  const translation = translations.find(t => t.key === 'text');\n  return [{\n    json: {\n      text: translation?.translated || originalInput.text,\n      original: originalInput.text,\n      translations: translations\n    }\n  }];\n} else if (originalInput.fields) {\n  // Multiple fields mode - return translated fields\n  const translatedFields = { ...firstItem.fieldMap };\n  \n  for (const trans of translations) {\n    translatedFields[trans.key] = trans.translated;\n  }\n  \n  return [{\n    json: {\n      fields: translatedFields,\n      originalFields: originalInput.fields,\n      translations: translations\n    }\n  }];\n}\n\nreturn [{ json: { error: 'Invalid input format' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "id": "reconstruct-output",
+      "name": "Reconstruct Output"
+    }
+  ],
+  "connections": {
+    "When Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Texts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Texts": {
+      "main": [
+        [
+          {
+            "node": "Split Texts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Texts": {
+      "main": [
+        [
+          {
+            "node": "MyMemory Translate API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MyMemory Translate API": {
+      "main": [
+        [
+          {
+            "node": "Extract Translation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Translation": {
+      "main": [
+        [
+          {
+            "node": "Aggregate All Translations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate All Translations": {
+      "main": [
+        [
+          {
+            "node": "Reconstruct Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2024-03-03T00:00:00.000Z",
+  "versionId": "1"
+}
